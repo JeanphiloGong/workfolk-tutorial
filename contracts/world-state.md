@@ -1,5 +1,7 @@
 # World State Contract
 
+> 这是旧 Shared World 原型的状态合同，归入 A0 的参考素材。Kernel 的通用状态与执行边界以 [Kernel Boundary Contract](kernel-boundary.md) 为准。
+
 `WorldState` is the shared, observable state of a Workfolk world. Agents read a
 snapshot before choosing an activity. Only the environment applies accepted
 actions and publishes the resulting state and events.

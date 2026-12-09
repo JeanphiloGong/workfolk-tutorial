@@ -1,14 +1,11 @@
-# 01 共享世界与 Agent 协作
+# 旧入口 · Shared World 原型
+
+> 新路线归位为 A0 Shared World App。这里的 V0–V3 是旧 Shared World 原型素材，不构成 A0 完成证明。
 
 从一个 Agent 交付成果开始，再处理多个 Agent 之间的资源和产物交接。World 裁决共享变化，Agent 决定并执行自己的工作。
 
 后端专题。
 
-| 版本计划 | 教程正文 | 首次集成 |
-| --- | --- | --- |
-| [world-runtime/V0](v0/plan.md) · 设计 | 见设计计划与其契约 | V01 |
-| [world-runtime/V1](v1/plan.md) · 实施 | [让一个 Agent 自主交付简报](v1/single-agent.md)（原型草稿） | V01 |
-| [world-runtime/V2](v2/plan.md) · 实施 | [让两个 Agent 协调一个共享资源](v2/shared-resource.md)（原型草稿） | V02 |
-| [world-runtime/V3](v3/plan.md) · 实施 | [按产物和事件生成下一项活动](v3/dynamic-activities.md)（原型草稿） | V02 |
+旧版本正文已经删除。新的完整入口是 [A0 Shared World App](../04-shared-world-app/plan.md)，其 V0/V1 文档从 K2 freeze 重新开始。
 
 [专题路线图与项目里程碑](../README.md)

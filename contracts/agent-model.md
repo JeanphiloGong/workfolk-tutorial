@@ -1,5 +1,7 @@
 # Agent Model Contract
 
+> 这是旧 Shared World 原型的 Agent 合同，归入 A0 与 K1 的参考素材。平台级通用执行边界以 [Kernel Boundary Contract](kernel-boundary.md) 为准。
+
 An Agent is an autonomous actor with a stable identity and its own execution
 loop. It can receive assignments, notice available work, propose an Activity,
 use permitted tools, and change its plan after observing an Event.

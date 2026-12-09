@@ -1,5 +1,7 @@
 # Interaction Contract
 
+> 这是旧 Shared World 原型的动作与事件合同，归入 A0 与 K2 的参考素材。平台级通用执行边界以 [Kernel Boundary Contract](kernel-boundary.md) 为准。
+
 Workfolk uses explicit operations and confirmed events. An operation may start
 an asynchronous Execution. The result is published only after the operation
 boundary verifies what happened.

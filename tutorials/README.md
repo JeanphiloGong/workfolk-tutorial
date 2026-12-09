@@ -1,42 +1,29 @@
 # 教程路线图
 
-五个专题共用一个 Workfolk 运行仓库和一条贯穿案例。玩家给出目标，Agent 交付简报，其他 Agent 消费这份成果。后续加上回放、Pi 工具、玩家干预和本地内容场景。
+从一次 Kernel 执行开始，逐步加入授权、恢复、App 注册和浏览器界面。五个业务 App 最终共用一个 Host 与 Kernel，E0 再安装速记和 App Builder 来验证升级与回滚。
 
-专题版本如 `pi-agent/V1` 表示一项能力的进度。项目里程碑如 `V03` 表示几个专题组合后可以实际做什么。按专题阅读，按前置依赖动手。[项目总计划](../plan.md)
+| 阶段 | 计划 | 正文 | 读者完成后可以验证 |
+| --- | --- | --- | --- |
+| P0 | [平台模型](00-platform-model/plan.md) | [设计](00-platform-model/v0/platform-model.md) | 沿着一次 New World 决策判断对象的归属 |
+| K0 | [执行核心](01-kernel-execution/plan.md) | [实施](01-kernel-execution/v1/01-kernel-execution.md) | 运行 Task，核对 Run、Session 和终态事件 |
+| K1 | [Runtime 和工具](02-kernel-runtime/plan.md) | [实施](02-kernel-runtime/v1/02-kernel-runtime.md) | 在 Pi 工具循环中核对批准、拒绝和 Artifact |
+| K2 | [日志与恢复](03-kernel-recovery/plan.md) | [实施](03-kernel-recovery/v1/03-kernel-recovery.md) | 从独立进程回放日志、重试并观察迟到结果 |
+| A0 | [Shared World](04-shared-world-app/plan.md) | [实施](04-shared-world-app/v1/04-shared-world-app.md) | 交付简报并把工作台让给写作活动 |
+| A1 | [App SDK 与 Host](05-app-sdk/plan.md) | [实施](05-app-sdk/v1/05-app-sdk.md) | 从控制室提交简报、处理冲突与回看旧帧 |
+| A2 | [Multica-style](06-multica-app/plan.md) | [实施](06-multica-app/v1/06-multica-app.md) | 分配 Issue、交付和评审 |
+| A3 | [Orca-style](07-orca-app/plan.md) | [实施](07-orca-app/v1/07-orca-app.md) | 批准临时 Worktree、查看 diff 并清理 |
+| A4 | [Social Content](08-social-content-app/plan.md) | [实施](08-social-content-app/v1/08-social-content-app.md) | 确认来源后生成可追溯草稿 |
+| NW | [New World](09-new-world-app/plan.md) | [实施](09-new-world-app/v1/09-new-world-app.md) | 在预算内选择能源政策并推进一个季度 |
+| E0 | [Registry 与 App Builder](08-extensibility/plan.md) | [实施](08-extensibility/v1/08-extensibility.md) | 共用 Kernel 日志，升级、回滚和卸载速记 |
 
-## 从专题进入
+## 在同一个工作副本中复现
 
-| 专题计划 | 分版本计划 |
-| --- | --- |
-| [共享世界与 Agent 协作](01-world-runtime/plan.md) | [world-runtime/V0](01-world-runtime/v0/plan.md) · [world-runtime/V1](01-world-runtime/v1/plan.md) · [world-runtime/V2](01-world-runtime/v2/plan.md) · [world-runtime/V3](01-world-runtime/v3/plan.md) |
-| [事件日志与回放](02-world-replay/plan.md) | [world-replay/V0](02-world-replay/v0/plan.md) · [world-replay/V1](02-world-replay/v1/plan.md) |
-| [Pi Agent 与工具执行](03-pi-agent/plan.md) | [pi-agent/V0](03-pi-agent/v0/plan.md) · [pi-agent/V1](03-pi-agent/v1/plan.md) |
-| [工作台与玩家干预](04-viewer/plan.md) | [viewer/V0](04-viewer/v0/plan.md) · [viewer/V1](04-viewer/v1/plan.md) |
-| [社交内容场景](05-social-adapter/plan.md) | [social-adapter/V0](05-social-adapter/v0/plan.md) · [social-adapter/V1](05-social-adapter/v1/plan.md) |
+```text
+P0 → K0 → K1 → K2 → A0 → A1 → A2 → A3 → A4 → NW → E0
+```
 
-V0 是设计和契约入口。当前实现章保留原型草稿，下面的检查是修订后的验收目标。
+从 K0 的 `workfolk@385e45f` 开始。每章依赖上一章已经通过的改动。A2、A3、A4 和 NW 业务上都依赖 A1，正文按顺序追加 App 注册、路由和测试入口。完成相应阶段后用该章的读者检查核对结果，再进入下一章。 [K0 起点](01-kernel-execution/v1/01-kernel-execution.md#起点)
 
-## 项目里程碑
+A1 之后，`npm run build && npm run host` 启动本机控制室。浏览器地址为 `http://127.0.0.1:4173/`。E0 的回归包含七个 App 在同一份持久化执行日志上的集成测试。 [E0 验收](08-extensibility/v1/08-extensibility.md#回归与交接)
 
-| 里程碑 | 本次组合的专题版本 | 验收场景 |
-| --- | --- | --- |
-| V01 · 第一次自主交付 | `world-runtime/V1` | 给定文本和目标，一个脚本 Agent 产出简报。可核对它的执行和成果。 |
-| V02 · 协作与回看 | `world-runtime/V2–V3`、`world-replay/V1` | 两个 Agent 处理争用，成果到达后下游开始。另一进程回放这次运行并核对结果。 |
-| V03 · Pi 执行与玩家干预 | `pi-agent/V1`、`viewer/V1` | Pi 通过已注册的本地工具交付。玩家在浏览器给正在运行的世界发指令，能核对生效结果。 |
-| V04 · 跑通内容场景 | `social-adapter/V1` | 在同一个项目中提交 Brief，核对研究产物、草稿及其输入关系。 |
-
-项目里程碑依次累计。社交场景的首版可在命令行验证，查看器和 Pi 随项目里程碑联验。
-
-## 专题版本与依赖
-
-表中每个实现版也承接自己的前一版设计或代码。跨专题前置指实现和验收真正用到的能力。
-
-| 实现版本 | 跨专题前置 | 可观察变化 |
-| --- | --- | --- |
-| [world-runtime/V1](01-world-runtime/v1/plan.md) | 初始提交 `ca20e2f` | 一个 Agent 自主交付简报 |
-| [world-runtime/V2](01-world-runtime/v2/plan.md) | 无 | 两个 Agent 争用独占资源 |
-| [world-runtime/V3](01-world-runtime/v3/plan.md) | 无 | 真实成果让下游活动就绪 |
-| [world-replay/V1](02-world-replay/v1/plan.md) | `world-runtime/V3` | 第二进程核对运行轨迹 |
-| [pi-agent/V1](03-pi-agent/v1/plan.md) | `world-runtime/V3` | Pi 执行工具，World 记录结果 |
-| [viewer/V1](04-viewer/v1/plan.md) | `world-runtime/V3`、`world-replay/V1` | 真实浏览器干预当前活动和查看回放 |
-| [social-adapter/V1](05-social-adapter/v1/plan.md) | `world-runtime/V3` | 同一 Workfolk World 交付研究成果与本地草稿 |
+旧路线的版本正文已移除，模块级入口跳转到新阶段。原型代码仍是本教程的起始基线。

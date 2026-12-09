@@ -1,5 +1,7 @@
 # Viewer Contract
 
+> 这是旧 Viewer 原型的控制室合同，归入 A1 的参考素材。App Package 和 Projection 的平台级边界以 [App Package Contract](app-package.md) 为准。
+
 The Workfolk viewer displays a replay or live World snapshot and sends explicit
 player commands through the local runtime boundary. It owns the display frame
 and pending UI state. The runtime owns World rules and all state changes.

@@ -1,339 +1,208 @@
-# Workfolk Agent Kernel：可编排 Agent 应用平台方案
+# Workfolk Platform 方案
 
-## 1. 方案定位
+Workfolk Platform 是一个可安装、可扩展的 Agent App 平台。它提供 Host、Agent Kernel、App SDK、Workflow Runtime、事件与状态 API、Capability、Approval、Checkpoint 和 Replay。App 作者使用这些能力构建不同的产品。
 
-本方案把 Workfolk 定义为一个可安装、可扩展的 Agent 应用平台。平台提供稳定的 Agent Kernel、App SDK、Workflow Runtime、事件与状态 API、权限和资源边界。应用作者使用这些能力构建自己的 Agent 编排应用。
+`New World` 是第一个面向用户的游戏和世界模拟 App。Multica-style App、Orca-style App 和 Social Content App 是同一平台上的其他 App。它们共享 Kernel 的执行服务，各自拥有业务模型、Workflow、Command、Projection、UI 和 Policy。
 
-Multica-style App 和 Orca-style App 是 Workfolk 的第一批内置应用，也是 Kernel 能力的验证样本。它们使用 Workfolk Kernel 和 SDK 重新实现。外部的 Multica、Orca、T3 Code、Lody 和 Raft 源码只作为领域和边界参考。
+外部的 Multica、Orca、T3 Code、Lody 和 Raft 只作为领域和边界参照。参照结果进入需求、Capability 和 App 设计，内部实现遵循 Workfolk Platform 的契约。
 
-```text
-Agent Kernel Platform
-  ├─ Host Shell
-  ├─ AI Chat
-  ├─ Workflow Builder
-  ├─ App Registry
-  ├─ App Runtime
-  ├─ Agent Runtime Adapters
-  ├─ Event / State / Replay
-  └─ Capability / Approval
-       ├─ Multica-style App
-       ├─ Orca-style App
-       └─ User-created Apps
-```
+下文描述平台目标。当前教程用本地 TypeScript 包、单写入者 Kernel Journal 和浏览器控制室验证各层责任。可运行的边界与入口见教程路线图。 [教程路线图](../tutorials/README.md)
 
-## 1.1 Workfolk 仓库边界
-
-- `workfolk` 是 Workfolk Kernel、Runtime 和默认应用的运行仓库。
-- `workfolk-tutorial` 是方案、契约、版本教程和验收记录的唯一文档仓库。
-- 当前 `World`、`Action`、`Transition`、`WorldEvent`、`Journal`、`replay` 和 `PiController` 是 Kernel 第一阶段的参考实现。
-- `Goal`、`Activity`、`Resource` 和 `Artifact` 属于 Workfolk Shared World 应用层，后续 Multica-style 和 Orca-style 应用使用同一 Kernel 扩展。
-
-## 2. 目标
-
-- 让用户通过对话或 Workflow Builder 创建 Agent 工作流。
-- 让应用作者使用同一个 Kernel 构建不同的编排产品。
-- 让 Multica-style 和 Orca-style 两个应用在不修改 Kernel 的情况下运行。
-- 让用户可以用 Agent 修改应用的 Workflow、UI、Policy 和 Projection。
-- 让应用共享统一的任务执行、事件记录、权限、恢复和回放机制。
-- 让应用可以独立安装、升级、停用和卸载。
-
-## 3. 非目标
-
-- 复制外部产品的完整 UI、品牌或所有第三方集成。
-- 让 Kernel 直接拥有 Issue、Project、Worker 或 Worktree 等产品业务对象。
-- 让任意 App 默认拥有文件、网络、进程或凭据权限。
-- 让 App 通过修改 Kernel 源码来扩展平台。
-- 在第一阶段实现完整的公共应用市场、支付、评分和多租户发布系统。
-
-## 4. 核心设计原则
-
-### 4.1 Kernel 负责执行语义
-
-Kernel 固定任务、运行、Session、Agent、Runtime、Tool、Event、Checkpoint、Lease、Retry 和 Approval 的通用语义。应用使用这些对象表达自己的业务流程。
-
-### 4.2 App 负责产品语义
-
-App 自己拥有业务对象、Workflow、页面、命令、状态投影、数据表和策略。Multica-style App 的 `Issue` 与 Orca-style App 的 `Goal` 可以有不同模型。
-
-### 4.3 事件是观察和恢复事实
-
-每个执行动作产生带有 `event_id`、`run_id`、`sequence`、`type` 和 `payload` 的事件。Projection 从事件构建 App 读模型。Checkpoint 保存可恢复的执行边界。
-
-### 4.4 外部 Agent 通过 Adapter 接入
-
-Kernel 不直接绑定 Codex、Claude 或 OpenCode。每个 Provider 通过 Runtime Adapter 接入，并将初始化、消息、工具调用、工具结果、完成和错误转换为统一事件。
-
-### 4.5 Capability 是唯一的副作用入口
-
-App 和 Agent 通过声明的 Capability 访问文件、Git、网络、进程、Worktree、凭据和远程主机。用户批准和 Policy 决定 Capability 是否可以使用。
-
-## 5. 分层架构
+## 1. 平台分层
 
 ```text
 Host Shell
   → App Registry / App Lifecycle
-  → App Runtime
+  → App Runtime / UI Host
        → Workflow Runtime
        → Command Dispatcher
        → Projection Manager
-       → UI Host
+  → App SDK
   → Agent Kernel
        → Task / Run / Session
-       → Event Store / Checkpoint Store
-       → Runtime Adapter
-       → Capability Broker
-       → Approval / Review
-  → External Agent CLI / Tool / Git / Remote Host
+       → Agent / Runtime Adapter
+       → ToolCall / ToolResult
+       → Event / Checkpoint / Replay
+       → Capability / Approval / Lease
+       → Artifact
+  → App Packages
+       ├─ New World
+       ├─ Multica-style App
+       ├─ Orca-style App
+       └─ Social Content App
 ```
 
-### 5.1 Host Shell
+### 1.1 Platform
 
-Host Shell 提供应用列表、安装入口、统一登录、基础对话、运行状态、权限提示和通知。它不读取 App 的私有状态表，使用 App manifest 和公开 Projection 显示应用入口。
+Platform 组合 Host、Kernel、SDK、App Package 和生命周期。它负责安装、启用、升级、回滚和卸载 App。
 
-### 5.2 App Registry
+### 1.2 Host
 
-App Registry 保存 App 包、版本、Kernel 兼容范围、签名、权限声明和升级记录。第一阶段可以使用本地目录 Registry，之后再增加远程 Registry。
+Host 提供 App 入口、统一会话、通知、权限提示、基础对话和控制室。Host 通过公开 Projection 读取 App 状态，不读取 App 私有状态表。
 
-### 5.3 App Runtime
+### 1.3 Kernel
 
-App Runtime 负责加载 manifest、校验 Kernel 版本、创建 App namespace、注册 Workflow、Command、Event Handler、Projection 和 UI 路由。
+Kernel 固定跨 App 的执行语义。它负责 Task、Run、Session、Agent、Runtime、ToolCall、ToolResult、Event、Checkpoint、Lease、Retry、Approval、Capability 和 Artifact。Kernel 不读取 App 的业务对象，也不根据 App 名称增加条件分支。
 
-### 5.4 Agent Kernel
+### 1.4 App SDK
 
-Kernel 负责执行跨 App 共用的状态转换、事件写入、运行调度、恢复、工具审计和权限检查。Kernel 不知道某个 App 是 Multica 还是 Orca。
+SDK 让 App 声明 Manifest、Workflow、Command、Projection、Policy、UI、Storage 和 Capability。App 通过 SDK 请求 Kernel 执行，不能直接修改 Kernel 状态。
 
-## 6. Kernel 核心对象
+### 1.5 App
 
-| 对象 | 责任 |
-| --- | --- |
-| `Task` | 一个需要被执行或等待的工作单元 |
-| `Run` | Task 的一次执行尝试 |
-| `Session` | Agent 与 Runtime 的交互会话 |
-| `Agent` | 一个可被选择的 Agent 身份和配置 |
-| `Runtime` | Agent CLI 或远程执行环境 |
-| `ToolCall` | 一次工具调用请求 |
-| `ToolResult` | 工具调用的结构化结果 |
-| `Event` | 可排序、可重放的事实记录 |
-| `Checkpoint` | 可恢复执行边界 |
-| `Lease` | 某个 worker 对执行权的时间性占有 |
-| `Approval` | 用户或 Policy 对副作用的授权 |
-| `Artifact` | 文件、Diff、日志、报告和其他运行产物 |
+App 负责自己的产品语义。
 
-Kernel 对象只保存通用字段。App-specific 数据通过 namespace、metadata 或 App 自己的存储保存。
+- New World 拥有 Scenario、World、Institution、Role、Actor、Decision 和 World Projection。
+- Multica-style App 拥有 Project、Issue、Assignment 和 ReviewGate。
+- Orca-style App 拥有 Goal、Coordinator、WorkerTask、WorktreeReview 和 CleanupDecision。
+- Social Content App 拥有 Brief、Research、Draft 和 Review。
 
-## 7. App Package 契约
+这些 App 都可以产生统一的 Task、Run、ToolCall、ToolResult、Event、Checkpoint 和 Approval 记录。
 
-一个 App 包至少包含：
+## 2. New World App
+
+New World 通过角色驱动的世界模拟承载国家治理、经济、政治、军事、外交和危机管理场景。
+
+```text
+Scenario
+  → World initial state
+  → Role definitions
+  → Actor instances
+  → Human / model / scripted Agent
+  → Decision Command
+  → Kernel Task / Run / Session
+  → World rule resolution
+  → Event / Projection
+  → next decision cycle
+```
+
+`Role` 定义权力、责任、信息范围和可用行动。`Actor` 是 Role 在具体 World 中的实例。`Agent` 是驱动 Actor 的用户、模型或脚本控制器。Kernel 保存 Agent 和 Session 的通用执行事实，New World 保存 Role、Actor 和领域规则。
+
+首个教学场景是阿尔维亚共和国的民用能源季度。玩家扮演总统，脚本扮演财政部长。预算限制决定可执行的政策，季度结算以 Kernel Event 和 App Projection 返回。完整产品可以继续发展议会、劳动团体和外交等机构与角色。 [NW 实施](../tutorials/09-new-world-app/v1/09-new-world-app.md)
+
+## 3. Kernel 与 App 的数据流
+
+```text
+App Command
+  → App Policy
+  → Kernel Task
+  → Run / Session
+  → Runtime Adapter
+  → ToolCall
+  → ToolResult
+  → Kernel Event
+  → App Projection
+  → UI / next Workflow
+```
+
+App 负责解析业务输入和状态条件。Kernel 负责执行身份、Capability、Approval、Lease、幂等键、事件顺序和恢复边界。失败、取消、重试和迟到结果都必须进入同一条可观察轨迹。
+
+## 4. App Package
+
+通用执行边界见 [Kernel Boundary Contract](../contracts/kernel-boundary.md)，App Package 的安装、Workflow、Command、Projection 和生命周期见 [App Package Contract](../contracts/app-package.md)。
+
+分发型 App Package 可以按以下责任组织目录。
 
 ```text
 app/
   manifest.json
   workflows/
   commands/
-  policies/
   projections/
+  policies/
   ui/
   skills/
   migrations/
   tests/
 ```
 
-### 7.1 Manifest
+分发型包需要校验版本兼容与入口。教程中的本地包以 TypeScript 对象表达 Manifest、命令与投影。E0 用速记的状态导出和重新挂载测试迁移与回滚，Kernel Journal 保留历史执行事实。 [App Package 契约](../contracts/app-package.md)
 
-```json
-{
-  "id": "example.orca",
-  "name": "Orca",
-  "version": "0.1.0",
-  "kernel": { "min": "0.1.0", "max": "0.x" },
-  "capabilities": ["worktree.create", "agent.dispatch", "review.read"],
-  "entrypoints": {
-    "workflow": "workflows/orchestration.yaml",
-    "ui": "ui/index.ts"
-  }
-}
-```
+## 5. 版本路线
 
-Manifest 声明 App 身份、版本、Kernel 兼容范围、Capability、Workflow 入口和 UI 入口。安装时 Kernel 先校验 manifest，再创建隔离的 App namespace。
+### P0：平台心智模型
 
-### 7.2 Workflow
+冻结 Platform、Host、Kernel、SDK、App、Reference 和 Tutorial 的边界。确认 New World 是第一个游戏 App，其他产品通过 App Package 接入。
 
-Workflow 可以使用声明式 YAML 或 SDK 代码表达：
+验收是读者可以从总统决策场景追踪 Command、Task、Run、Event 和 Projection，并能判断一个对象属于 Kernel 还是 App。
 
-```yaml
-id: issue-delivery
-trigger: issue.assigned
-steps:
-  - authorize
-  - select_runtime
-  - create_worktree
-  - start_agent
-  - collect_events
-  - run_checks
-  - request_review
-  - finalize
-```
+### K0：Kernel 执行核心
 
-Workflow Runtime 负责步骤状态、依赖、超时、重试、审批、事件和恢复。它不要求每个 App 使用同一种业务流程。
+冻结 Task、Run、Session、Agent、Runtime 和 Event 的最小对象，提供一个 Fake Runtime。K0 先验证一次没有外部副作用的执行链路，避免把 App 业务规则提前塞入 Kernel。
 
-### 7.3 Command
+验收是一个最小 Workflow 可以创建 Task 和 Run，启动 Fake Runtime，记录完成或失败 Event，并返回可供上层读取的执行结果。
 
-Command 是 UI、Agent 或外部事件可以请求的 App 操作。每个 Command 声明输入 Schema、所需 Capability、幂等键、状态前置条件和产生的事件。
+### K1：Kernel Runtime 边界
 
-### 7.4 Projection
+在 K0 的执行核心上接入 ToolCall、ToolResult、Runtime Adapter、Capability、Approval 和 Artifact。Pi 是第一个 Runtime Adapter，外部工具必须经过 Kernel 边界。
 
-Projection 将 Kernel Event 和 App Event 转成 App 读模型。UI 读取 Projection，不直接读取执行器或 Provider 内部状态。
+验收是一个受控工具调用可以产生 ToolCall 和 ToolResult，未声明或未批准的 Capability 停止在 Kernel 边界。
 
-## 8. 两个默认验证应用
+### K2：Kernel 观察与恢复
 
-### 8.1 Multica-style App
+在 K0 和 K1 之上加入 Event Store、Checkpoint、Replay、Lease、Retry、取消和恢复。Replay 只使用已记录的输入和结果。
 
-它验证 Issue-centric 交付流程：
+验收是第二个进程可以从已提交日志重建 Run，已失败或过期的执行可在满足重试条件时生成新尝试，迟到结果被拒绝。
 
-```text
-Workspace
-  → Project
-  → Issue
-  → Agent Assignment
-  → Runtime
-  → Run
-  → Tool Events
-  → Review Gate
-```
+### A0：Shared World App
 
-App 自己拥有 `Issue`、`Project`、`ReviewGate` 和 `IssueProjection`。Kernel 提供 Task、Run、Runtime、Tool、Event、Approval 和 Replay。
+把现有 World、Goal、Activity、Resource 和领域 Artifact 组织成一个 App。它通过 Kernel 执行 Task 和 Run，保留共享世界的状态规则。
 
-### 8.2 Orca-style App
+验收是一个 Agent 可以交付简报，两个 Agent 可以争用资源，真实产物可以让下游 Activity 就绪。
 
-它验证 Goal-centric Worker 编排：
+### A1：Host、Projection 与控制室
 
-```text
-Goal
-  → Coordinator
-  → Worker Tasks
-  → Isolated Worktree
-  → Worker Session
-  → Diff Review
-  → Cleanup
-```
+提供 App Projection、Command 反馈和回放入口。控制室通过公开 HTTP API 读取已提交的 Frame。
 
-App 自己拥有 `Goal`、`Coordinator`、`WorkerTask`、`WorktreeReview` 和 `CleanupDecision`。Kernel 提供 Task DAG、Session、Runtime、Capability、Checkpoint、Review 和 Recovery。
+验收是浏览器提交命令后可以查看新状态或拒绝原因，也可以回看旧帧和该次命令的 Kernel 事件。
 
-### 8.3 双应用冻结验收
+### A2：Multica-style App
 
-- 两个 App 使用同一个 Kernel 运行。
-- 两个 App 使用不同的业务模型、Workflow 和 UI。
-- 两个 App 可以同时安装并运行。
-- 构建两个 App 时不修改 Kernel 核心语义。
-- 两个 App 都能产生统一的 ToolCall、ToolResult、Event、Checkpoint 和 Approval 记录。
-- 删除一个 App 不影响另一个 App 或 Kernel 的运行记录。
+实现 Project、Issue、Assignment、Run、Tool Event、ReviewGate 和 Issue Projection。
 
-## 9. Agent 参与 App 开发
+验收是 Issue → Assignment → Run → Tool Event → Review 完成，Kernel 不需要 Issue 条件分支。
 
-Agent 通过 App SDK 读取 App manifest、Workflow、Command、Projection、UI 和测试。修改流程是：
+### A3：Orca-style App
 
-```text
-用户提出修改目标
-  → Agent 读取 App SDK 和目标 App
-  → Agent 生成变更计划
-  → 用户批准文件和 Capability 范围
-  → Agent 修改 App 包
-  → App 校验、类型检查和测试
-  → Kernel 验证 manifest 与契约
-  → 生成新 App 版本
-  → 用户安装或回滚
-```
+实现 Goal、Coordinator、WorkerTask、WorktreeReview 和 CleanupDecision。
 
-Agent 修改的是 App Package。Kernel 的源代码和运行时权限由平台单独保护。
+验收是 Goal → Coordinator → Worker → Worktree → Review/Cleanup 完成，复用同一 Kernel。
 
-## 10. 版本路线
+### A4：Social Content App
 
-### K0：Kernel Contract
+实现 Brief、Research、Draft 和 Review 的内容场景。研究成果作为通用 Artifact 进入写作 Workflow，发布权限仍由社交应用自身负责。
 
-冻结 Task、Run、Session、Agent、Runtime、Event、ToolCall、Checkpoint、Approval 和 Capability 的最小契约，并提供内存参考实现。
+验收是 Brief → Research → Draft 完成，草稿保留研究输入关系和完整事件轨迹。
 
-验收：一个最小 Workflow 可以启动 Agent Session、记录 ToolCall/ToolResult、写入 Event，并从 Checkpoint 恢复。
+### NW · New World 首个季度
 
-### K1：Workflow Runtime
+财政部长提出建议，总统在预算内选择民用能源政策。从浏览器核对越权、超支拒绝和下一季度。
 
-加入步骤依赖、超时、重试、Lease、取消、审批和事件回放。
+### E0 · 多 App 与版本生命周期
 
-验收：同一个 Kernel 可以运行线性 Workflow、并行 Worker Workflow 和失败恢复 Workflow。
+Shared World、New World、Multica-style、Orca-style、Social Content、速记和 App Builder 共同运行。用经测试且获准的速记标签变更验证升级、回滚和卸载，重开 Kernel 仍能读取各 App 的执行历史。
 
-### K2：App SDK 与 App Lifecycle
+## 6. 参照产品的使用方式
 
-加入 manifest、App namespace、Command、Projection、App storage、安装、升级、卸载和回滚。
-
-验收：两个空业务模型的 App 可以独立安装和运行，Kernel 不需要针对 App 增加条件分支。
-
-### K3：Multica-style App
-
-实现 Issue、Project、Agent Assignment、Run、Review Gate 和 Issue Projection。
-
-验收：完成一次 Issue → Agent → Run → Tool Event → Review 的闭环。
-
-### K4：Orca-style App
-
-实现 Goal、Coordinator、Worker Task、Worktree、Worker Session、Diff Review 和 Cleanup。
-
-验收：完成一次 Goal → Coordinator → Worker → Worktree → Review 的闭环。
-
-### K5：Agent App Builder
-
-让 Agent 读取 SDK、修改 App Package、执行验证并生成可安装版本。增加 App diff、权限审批、版本回滚和测试报告。
-
-验收：不修改 Kernel，Agent 为 Orca-style App 增加一个 Worker Review 能力并成功安装新版本。
-
-### K6：App Registry
-
-加入本地 Registry、版本索引、签名、兼容性检查、发布和安装审计。公共市场和多租户发布延后。
-
-验收：同一个平台可以安装、升级、回滚和卸载多个 App。
-
-## 11. 最小垂直切片
-
-第一条实现切片不做完整 App Store，先验证以下路径：
-
-```text
-Kernel Event Store
-  → Workflow Runtime
-  → Fake Agent Runtime
-  → ToolCall / ToolResult
-  → Checkpoint / Replay
-  → Minimal App SDK
-  → Multica-style sample workflow
-```
-
-第二条切片加入 Orca-style sample workflow，复用相同 Kernel。两条切片都使用 fake Agent 和临时 worktree，避免第一阶段依赖真实 Provider 或共享仓库。
-
-## 12. 风险与控制
-
-| 风险 | 控制 |
+| 参照 | 进入内部设计的内容 |
 | --- | --- |
-| App 通过扩展绕过权限 | Capability Broker 在 Kernel 边界统一校验 |
-| App 直接修改 Kernel 状态 | App namespace 和 Command API 隔离写入 |
-| Provider 协议差异污染内核 | Runtime Adapter 负责事件归一化 |
-| Workflow 失败后无法恢复 | Event Store、Checkpoint、Lease 和幂等 Command |
-| Agent 修改 App 时破坏平台 | Manifest 校验、SDK 类型检查、测试和用户审批 |
-| App UI 与状态不一致 | UI 只读取 Projection，不直接读取执行器 |
-| 不同 App 产生互相冲突的语义 | Kernel 只冻结通用对象，App 业务状态独立命名空间 |
+| Multica | Issue-centric 交付、Review Gate、Project 和 Agent Assignment |
+| Orca | Goal-centric Coordinator、Worker Task、Worktree 和 Cleanup |
+| T3 Code | Agent 工具调用、Runtime Adapter 和权限边界 |
+| Lody | Host、App 入口和交互式 Agent 工作流 |
+| Raft | 多 Agent 编排、任务分派、隔离执行和结果汇总 |
 
-## 13. 当前决策与待确认事项
+参照产品提供需求观察和边界问题。每一项能力进入 Kernel 还是 App，都需要通过 Kernel Boundary 和 App Package 契约判断。
 
-已确定：
+## 7. 当前决策
 
-- Multica-style 和 Orca-style 是第一批默认验证应用。
-- 两个应用使用本项目自己的 Kernel 和 SDK。
-- 外部项目只提供源码和设计参考。
-- App 自己拥有 UI，不要求平台自动生成完整产品页面。
-- 用户可以通过 Agent 修改 App，但修改需要经过权限、验证和版本安装流程。
+本次重排确定了以下产品边界。
 
-待后续确定：
+- Workfolk Platform 是内部底座。
+- New World 是第一个游戏和世界模拟 App。
+- Multica-style、Orca-style 和 Social Content 是基于同一底座的 App。
+- Kernel 拥有通用执行、事件、恢复、权限和回放语义。
+- App 拥有业务对象、Workflow、Command、Projection、UI 和 Policy。
+- 外部产品只作为需求与边界参照。
 
-- Kernel 使用 Go、TypeScript 还是跨语言协议加多语言 SDK。
-- App UI 使用宿主 Web 技术、独立 WebView 还是远程页面。
-- Event Store 使用 SQLite、PostgreSQL 还是可替换存储接口。
-- App Registry 首先使用本地目录、Git 仓库还是 HTTP Registry。
-- Capability 的审批是否支持一次性、Session 级和长期授权。
-
-这些选择不会改变 K0 的通用对象和两应用冻结验收。
+生产化演进涉及多写入者存储、持久 App 数据、跨操作者授权、App 包分发和更多 New World 场景。当前已复验的教学范围见总计划。 [总计划](../plan.md)
