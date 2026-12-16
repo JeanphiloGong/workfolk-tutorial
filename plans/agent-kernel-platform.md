@@ -1,12 +1,12 @@
 # Workfolk Platform 方案
 
-Workfolk Platform 是一个可安装、可扩展的 Agent App 平台。它提供 Host、Agent Kernel、App SDK、Workflow Runtime、事件与状态 API、Capability、Approval、Checkpoint 和 Replay。App 作者使用这些能力构建不同的产品。
+Workfolk Platform 的目标是承载可安装、可扩展的 Agent App。目标架构包括 Host、Agent Kernel、App SDK、Workflow Runtime、事件与状态 API、Capability、Approval、Checkpoint 和 Replay。
 
 `New World` 是第一个面向用户的游戏和世界模拟 App。Multica-style App、Orca-style App 和 Social Content App 是同一平台上的其他 App。它们共享 Kernel 的执行服务，各自拥有业务模型、Workflow、Command、Projection、UI 和 Policy。
 
 外部的 Multica、Orca、T3 Code、Lody 和 Raft 只作为领域和边界参照。参照结果进入需求、Capability 和 App 设计，内部实现遵循 Workfolk Platform 的契约。
 
-下文描述平台目标。当前教程用本地 TypeScript 包、单写入者 Kernel Journal 和浏览器控制室验证各层责任。可运行的边界与入口见教程路线图。 [教程路线图](../tutorials/README.md)
+当前教程用本地 TypeScript 包、可选的单写入者 Kernel Journal 和浏览器控制室验证各层责任。`workflowId` 只是任务所属流程的标识，步骤顺序由各 App 决定。工程 K1 要求的通用 Workflow Runtime 仍需用同一个调度器验证串行、并行与故障恢复。 [教程路线图](../tutorials/README.md) · [工程验收对照](../plan.md#工程验收对照)
 
 ## 1. 平台分层
 
@@ -130,7 +130,7 @@ app/
 
 冻结 Task、Run、Session、Agent、Runtime 和 Event 的最小对象，提供一个 Fake Runtime。K0 先验证一次没有外部副作用的执行链路，避免把 App 业务规则提前塞入 Kernel。
 
-验收是一个最小 Workflow 可以创建 Task 和 Run，启动 Fake Runtime，记录完成或失败 Event，并返回可供上层读取的执行结果。
+验收是一次 Task 可以创建 Run，启动 Fake Runtime，记录完成或失败 Event，并返回可供上层读取的执行结果。
 
 ### K1：Kernel Runtime 边界
 
@@ -148,7 +148,7 @@ app/
 
 把现有 World、Goal、Activity、Resource 和领域 Artifact 组织成一个 App。它通过 Kernel 执行 Task 和 Run，保留共享世界的状态规则。
 
-验收是一个 Agent 可以交付简报，两个 Agent 可以争用资源，真实产物可以让下游 Activity 就绪。
+验收是 Pi 或 Fake Runtime 经授权工具交付简报，两个 Agent 可以争用工作台。只有确认的简报和有效预约同时存在时写作才就绪；拒绝启动不调用工具，日志首写失败不改变 World。
 
 ### A1：Host、Projection 与控制室
 
@@ -176,11 +176,11 @@ app/
 
 ### NW · New World 首个季度
 
-财政部长提出建议，总统在预算内选择民用能源政策。从浏览器核对越权、超支拒绝和下一季度。
+财政部长提出建议，总统在预算内选择民用能源政策。Host 接口用错误角色验证 403。浏览器表单固定角色，核对超支拒绝、下一季度以及原建议所属的季度。
 
 ### E0 · 多 App 与版本生命周期
 
-Shared World、New World、Multica-style、Orca-style、Social Content、速记和 App Builder 共同运行。用经测试且获准的速记标签变更验证升级、回滚和卸载，重开 Kernel 仍能读取各 App 的执行历史。
+Shared World、New World、Multica-style、Orca-style、Social Content、速记和 App Builder 共同运行。用获准的速记标签变更验证升级、回滚、卸载、旧实例失效与升级结果核对。Host 默认使用内存，显式设置 `WORKFOLK_JOURNAL` 后重开 Kernel 可读取执行事件，但不能重建 App 的业务状态。
 
 ## 6. 参照产品的使用方式
 

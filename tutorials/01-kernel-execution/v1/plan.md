@@ -14,7 +14,7 @@
 
 ## 范围和依赖
 
-本章范围是单进程执行、内存状态和 Fake Runtime。工具与授权由 K1 接入，事件落盘和重试由 K2 完成。
+先检查 Node.js 至少为 22.19.0，再在学习副本中同步 `package.json` 和锁文件的最低版本。本章范围是单进程执行、内存状态和 Fake Runtime。工具与授权由 K1 接入，事件落盘和重试由 K2 完成。
 
 [本地 V0 设计](../v0/design.md) · [平台模型](../../00-platform-model/v0/platform-model.md)
 

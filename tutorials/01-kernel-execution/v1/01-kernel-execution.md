@@ -8,11 +8,10 @@
 
 ## 起点
 
-运行仓库 `385e45f`。使用 TypeScript、Node.js 22 和 npm，从 `workfolk` 根目录执行以下命令。
-
-在现有 `workfolk` 运行仓库根目录执行以下命令。它会建立名为 `workfolk-learning` 的相邻工作副本。Git 和 Node.js 22/npm 需要可用。
+在现有 `workfolk` 运行仓库根目录执行以下命令，从 `385e45f` 建立相邻工作副本 `workfolk-learning`。需要 Git 和 npm。原型的 `engines` 只写了 `>=22`，但锁定的 Pi 1.4.0 要求 Node.js 至少为 22.19.0。本教程用 22.22.0 复验；若第一条检查失败，请先切换 Node 版本。
 
 ```bash
+node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major < 22 || (major === 22 && minor < 19)) throw new Error('Node.js >=22.19.0 required')"
 git worktree add --detach ../workfolk-learning 385e45f5a43387c137fd28aa5dbae561a19e4d0e
 cd ../workfolk-learning
 npm ci
@@ -200,9 +199,10 @@ node --experimental-strip-types tests/test_k0_kernel.mjs
 
 在 Node 的源码检查之外，用 TypeScript 严格检查并输出 ESM。原型的 World 事件辅助函数曾把 `revision` 和 `sequence` 重复算进参数类型，资源事件也多传了一个空位置。修正元组后，资源 ID 落到已有事件字段。
 
-在运行仓库根目录执行以下命令。
+在 `workfolk-learning` 根目录执行以下命令，同时把 `engines.node` 和锁文件中的要求对齐到 Pi 的最低版本。
 
 ```bash
+npm pkg set engines.node='>=22.19.0'
 npm install --save-dev --save-exact typescript@5.8.3 @types/node@22.15.30
 npm pkg set scripts.build='tsc -p tsconfig.json'
 ```

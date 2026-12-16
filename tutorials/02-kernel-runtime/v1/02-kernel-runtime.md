@@ -8,7 +8,7 @@ K0 可以运行脚本 Runtime，历史里只有 Run 的开始和结束。
 
 ## 起点
 
-运行仓库 `385e45f` 加上 K0 的已重放改动。使用 TypeScript、Node.js 22 和 npm，从 `workfolk` 根目录执行以下命令。
+运行仓库 `385e45f` 加上 K0 的已重放改动。沿用 K0 的 TypeScript、Node.js（至少 22.19.0）和 npm 环境，在 `workfolk-learning` 根目录继续操作。
 
 先应用前置章节的全部代码并通过该章检查。[K0](../../01-kernel-execution/v1/01-kernel-execution.md)
 
@@ -235,14 +235,12 @@ export function piSourceRuntime(model: NonNullable<NonNullable<AgentOptions['ini
 ```
 
 
-### `tests/test_k1_pi_runtime.mjs`
+### `tests/pi-source-fixture.mjs`
 
-创建文件并写入以下完整内容。
+创建这个只替换模型消息的夹具。`source` 为 `null` 时模型只返回文本；其余输入会发起一次工具调用。A0 将复用它来核对简报是否真正进入 World。
 
 ```js
-import assert from 'node:assert/strict';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
-import { Kernel } from '../src/workfolk/kernel/execution.ts';
 import { piSourceRuntime } from '../src/workfolk/kernel/pi-runtime.ts';
 
 const model = {
@@ -268,21 +266,42 @@ function scriptedStream(source) {
     return stream;
   };
 }
+
+export function offlinePi(source) {
+  return piSourceRuntime(model, scriptedStream(source));
+}
+```
+
+### `tests/test_k1_pi_runtime.mjs`
+
+创建文件并写入以下完整内容。
+
+```js
+import assert from 'node:assert/strict';
+import { Kernel } from '../src/workfolk/kernel/execution.ts';
+import { offlinePi } from './pi-source-fixture.mjs';
+
 const kernel = new Kernel();
 const agent = { id: 'researcher', runtimeId: 'pi' };
-for (const [id, source, expected] of [['success', 'facts', 'succeeded'], ['tool-error', '', 'failed'], ['text', null, 'failed']]) {
+for (const [id, source, expected] of [
+  ['success', 'facts', 'succeeded'], ['denied', 'facts', 'failed'], ['tool-error', '', 'failed'], ['text', null, 'failed'],
+]) {
   const task = { id, appId: 'shared-world', workflowId: 'brief', input: 'read source' };
+  let calls = 0;
   const access = {
     declared: ['source.read'],
-    approvals: [{ appId: task.appId, taskId: id, capability: 'source.read', approvedBy: 'fixture', expiresAt: Date.now() + 60_000 }],
+    approvals: id === 'denied' ? [] : [{ appId: task.appId, taskId: id, capability: 'source.read', approvedBy: 'fixture', expiresAt: Date.now() + 60_000 }],
     tools: [{ name: 'read_source', capability: 'source.read', repeatable: true, async execute(input) {
+      calls += 1;
       if (!input) throw new Error('empty source');
       return 'facts: ' + input;
     } }],
   };
-  const run = await kernel.run(task, agent, piSourceRuntime(model, scriptedStream(source)), access);
+  const run = await kernel.run(task, agent, offlinePi(source), access);
   assert.equal(run.status, expected);
   const events = kernel.history().filter(event => event.runId === run.id);
+  assert.equal(calls, Number(id === 'success' || id === 'tool-error'));
+  assert.equal(events.some(event => event.type === 'tool.rejected'), id === 'denied');
   assert.equal(events.some(event => event.type === 'tool.succeeded'), id === 'success');
   assert.equal(events.some(event => event.type === 'tool.failed'), id === 'tool-error');
   if (id === 'success') assert.equal(run.output, 'facts: facts');

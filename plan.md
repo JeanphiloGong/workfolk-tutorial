@@ -39,9 +39,23 @@ Workfolk Platform 组合 Kernel、Host、App SDK 和 App 生命周期。Shared W
 
 ## 技术与验收
 
-- TypeScript 5.8.3 与 Node.js 22 覆盖 Kernel、App SDK、App 和 Host。现有 Workfolk 原型和 Pi 均提供 TypeScript 接口。
-- Pi 1.4.0 的真实工具循环在 K1 使用确定性模型消息测试。三个工作流 App 和 New World 使用可重放的本地输入。
-- Node HTTP 和原生浏览器模块提供控制室。K2 的本地 Journal 记录通用执行事实，Host 在进程内保存 App 投影。
+- TypeScript 5.8.3 与 Node.js 22.19.0 及以上版本覆盖 Kernel、App SDK、App 和 Host。教程复验使用 Node.js 22.22.0。
+- K1 用确定性模型消息驱动 Pi 1.4.0 的真实工具循环。A0、A1 验证 Pi 经 Kernel 授权向 World 交付简报，默认页面使用 Fake Runtime。
+- Node HTTP 和原生浏览器模块提供控制室。默认 Kernel 和 Host 都使用内存。E0 可用 `WORKFOLK_JOURNAL` 接入 K2 的单写入者日志；重启只重建 Run，不恢复 App 数据、帧、安装历史或授权。
 - 每个阶段提供可观察的成功与失败。十个实施版本从固定原型基线逐章应用正文并通过回归，P0 以设计一致性验收。
 
-后续平台演进包括持久 App 存储、多操作者身份、生产模型服务和包分发。 [平台方案](plans/agent-kernel-platform.md) · [Kernel 契约](contracts/kernel-boundary.md) · [App 契约](contracts/app-package.md)
+## 工程验收对照
+
+[运行仓库的 PLAN.md](https://github.com/JeanphiloGong/workfolk/blob/385e45f5a43387c137fd28aa5dbae561a19e4d0e/PLAN.md) 按产品交付编号。上面的教学编号按学习顺序排列，两者不一一对应。以下证据来自按章节构建的学习副本，不能据此认定运行仓库已经交付或关闭 Issue #1。
+
+| 工程里程碑 | 教程中的证据 | 尚未覆盖的验收 |
+| --- | --- | --- |
+| K0 执行契约 | P0、K0 至 K2：Task、Run、工具、批准、事件和检查点 | 教程接口尚未落入原型基线 |
+| K1 Workflow Runtime | K2：单 Run 取消、过期、重试及回放；各 App 自行串联命令 | 同一通用调度器运行串行步骤、并行依赖和失败恢复 |
+| K2 App SDK 与生命周期 | A1、E0：命令、作用域、投影、迁移、回滚，多 App 共用 Kernel | 持久 App 存储与跨进程生命周期恢复 |
+| K3 Multica-style | A2：分派、交付、工具证据、返修和接受 | 只验证本地项目样例 |
+| K4 Orca-style | A3：规划、临时工作树、审查及清理 | 只验证自建仓库，不接管真实项目 |
+| K5 App Builder | E0：标签提案、迁移检查、批准及升级核对 | Agent 自主检查 SDK、生成和验证通用变更 |
+| K6 App Registry | E0：进程内安装、兼容检查、升级、回滚、卸载 | 签名、持久安装历史与远程分发 |
+
+后续平台演进还包括多操作者身份和生产模型服务。 [平台方案](plans/agent-kernel-platform.md) · [Kernel 契约](contracts/kernel-boundary.md) · [App 契约](contracts/app-package.md)

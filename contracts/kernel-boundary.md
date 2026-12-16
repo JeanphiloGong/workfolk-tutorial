@@ -23,9 +23,11 @@ Kernel 从可信调用方取得工具、Capability 和批准。调用前检查�
 
 ## 提交、回放与恢复
 
-K2 的可选 `FileJournal` 使用 `{version, events, checkpoint}`，由单写入进程以原子替换提交文件。事件先提交再推进内存。独立进程校验文件并从有序事实重建 Run，回放路径只需要日志。
+K2 的可选 `FileJournal` 使用 `{version, events, checkpoint}`，由单写入进程以原子替换提交文件。事件先提交再推进内存。独立进程校验文件并从有序事实重建 Run，回放路径只需要日志。默认 Kernel 使用内存。E0 的 `WORKFOLK_JOURNAL` 只保存执行事实，不能恢复 Host 帧或 App 状态。`workflowId` 用于关联任务，不负责调度步骤。
 
 `cancel(runId)` 关闭该 Run 的结果提交边界。Lease 过期后的完成和工具结果被丢弃。显式重试活动过期的 Run 时先记录 `run.interrupted`，再创建新的尝试。已有后续尝试、已成功、仍有有效 Lease 或曾请求不可重做的工具，都会拒绝同一 Run 的重试。外部工具动作与日志文件各自提交，无法确认已发生的动作由操作者检查。 [K2 接口](../tutorials/03-kernel-recovery/v1/api.md)
+
+`tool.requested` 表示已经获准请求工具，缺少 `tool.succeeded` 不足以证明工具没有改变外部状态。Kernel 不替 App 推断效果。A0 只发布成功 Run 与工具确认值一致的简报；E0 通过目标升级记录核对生效事实，不能根据 Run 失败直接重做升级。
 
 ## App 所有权
 

@@ -20,7 +20,7 @@ K0 可以运行脚本 Runtime，历史里只有 Run 的开始和结束。
 
 ## 实施目标与接口
 
-`src/workfolk/kernel/model.ts`、`src/workfolk/kernel/execution.ts`、`tests/test_k1_tools.mjs`、`src/workfolk/kernel/pi-runtime.ts`、`tests/test_k1_pi_runtime.mjs`、`tests/run.mjs`。
+`src/workfolk/kernel/model.ts`、`src/workfolk/kernel/execution.ts`、`tests/test_k1_tools.mjs`、`src/workfolk/kernel/pi-runtime.ts`、`tests/pi-source-fixture.mjs`、`tests/test_k1_pi_runtime.mjs`、`tests/run.mjs`。
 
 `Kernel.run` 新增 `ToolAccess`，`RuntimeContext` 提供 `callTool`，`piSourceRuntime` 暴露 Pi 入口。 [接口](api.md)
 
@@ -29,7 +29,7 @@ K0 可以运行脚本 Runtime，历史里只有 Run 的开始和结束。
 1. 把工具授权写入同一条 Run 轨迹。运行 `node --experimental-strip-types tests/test_k1_tools.mjs`，核对输出 `K1 tool authorization passed`。
 2. 使用 Pi 的真实工具循环交付简报。运行 `node --experimental-strip-types tests/test_k1_pi_runtime.mjs`，核对输出 `K1 Pi tool loop passed`。
 
-批准 `world/brief` 后，成功 Run 的工具实际调用一次。将相同批准用于 `other/brief` 时观察到拒绝事件与调用次数保持为 1。Pi 检查覆盖成功工具结果、工具错误和纯文本回复。
+批准 `world/brief` 后，成功 Run 的工具实际调用一次。将相同批准用于 `other/brief` 时观察到拒绝事件与调用次数保持为 1。Pi 检查覆盖成功工具结果、缺批准且零调用、工具错误和纯文本回复。A0 复用离线消息夹具验证领域交接。
 
 ## 冻结条件与交接
 

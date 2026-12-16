@@ -45,4 +45,4 @@ Host 表单提交 actorId、policy 和 expectedRevision
 
 沿着上面的能源命令，指出 revision、预算规则、Runtime、Event 和投影的拥有者。比较超预算和运行失败分别停在哪一层，再尝试用同一条执行链描述一次 Issue 交付。 [Kernel 契约](../../../contracts/kernel-boundary.md) · [App Package 契约](../../../contracts/app-package.md)
 
-K0 从 `workfolk@385e45f` 和 Node.js 22 开始，加入 Task、Run、Session 与 Fake Runtime，并使用 TypeScript 构建。完成首次执行后再进入 K1 的工具和批准。 [K0 正文](../../01-kernel-execution/v1/01-kernel-execution.md)
+K0 从 `workfolk@385e45f` 和 Node.js 22.19.0 或更高版本开始，加入 Task、Run、Session 与 Fake Runtime，并使用 TypeScript 构建。完成首次执行后再进入 K1 的工具和批准。 [K0 正文](../../01-kernel-execution/v1/01-kernel-execution.md)
