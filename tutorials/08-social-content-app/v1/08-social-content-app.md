@@ -8,7 +8,7 @@
 
 ## 起点
 
-运行仓库 `385e45f` 加上 A3 的已重放改动。使用 TypeScript、Node.js 22 和 npm，从 `workfolk` 根目录执行以下命令。
+运行仓库 `385e45f` 加上 A3 的已重放改动。沿用 K0 的 TypeScript、Node.js（至少 22.19.0）和 npm 环境，在 `workfolk-learning` 根目录继续操作。
 
 先应用前置章节的全部代码并通过该章检查。[A3](../../07-orca-app/v1/07-orca-app.md)
 
@@ -148,7 +148,7 @@ console.log('A4 confirmed research, linked draft and failed source passed');
 ```diff
 --- a/tests/run.mjs
 +++ b/tests/run.mjs
-@@ -13,3 +13,4 @@
+@@ -14,3 +14,4 @@
  await import('./test_a1_app_host.mjs');
  await import('./test_a2_issue_delivery.mjs');
  await import('./test_a3_worktree.mjs');

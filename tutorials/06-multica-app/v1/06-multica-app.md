@@ -8,7 +8,7 @@ A1 已经让 App 声明命令和投影。交付 App 需要一条单独的状态�
 
 ## 起点
 
-运行仓库 `385e45f` 加上 A1 的已重放改动。使用 TypeScript、Node.js 22 和 npm，从 `workfolk` 根目录执行以下命令。
+运行仓库 `385e45f` 加上 A1 的已重放改动。沿用 K0 的 TypeScript、Node.js（至少 22.19.0）和 npm 环境，在 `workfolk-learning` 根目录继续操作。
 
 先应用前置章节的全部代码并通过该章检查。[A1](../../05-app-sdk/v1/05-app-sdk.md)
 
@@ -140,8 +140,8 @@ console.log('A2 assignment, delivery artifact and review gate passed');
 ```diff
 --- a/tests/run.mjs
 +++ b/tests/run.mjs
-@@ -11,3 +11,4 @@
- await import('./test_k2_recovery.mjs');
+@@ -12,3 +12,4 @@
+ await import('./test_a0_boundaries.mjs');
  await import('./test_a0_shared_world_app.mjs');
  await import('./test_a1_app_host.mjs');
 +await import('./test_a2_issue_delivery.mjs');
@@ -228,20 +228,21 @@ node --experimental-strip-types tests/test_a2_issue_delivery.mjs
 ```diff
 --- a/control-room/room.css
 +++ b/control-room/room.css
-@@ -8,12 +8,15 @@
+@@ -8,12 +8,16 @@
  main { max-width: 54rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
- h1 { margin: 0 0 1.25rem; font-size: clamp(1.65rem, 5vw, 2.6rem); }
+ h1 { margin: 0 0 1.25rem; font-size: 1.75rem; }
  h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
 +nav { margin: 0 0 1rem; display: flex; flex-wrap: wrap; gap: .75rem; }
 +a { color: #185747; }
- section { padding: 1.25rem; margin: 0 0 1rem; border: 1px solid #bdcec2; border-radius: .7rem; background: white; }
+ section { padding: 1.25rem 0; border-top: 1px solid #bdcec2; overflow-wrap: anywhere; }
  dl, .actions { display: flex; flex-wrap: wrap; gap: .7rem 1.25rem; }
  dl { margin: .75rem 0 1rem; }
  dl > div { min-width: 8rem; }
  dd { margin: 0; font-weight: 650; }
  label { display: block; margin-bottom: .35rem; }
-+fieldset { border: 1px solid #bdcec2; border-radius: .35rem; margin: .6rem 0; min-width: 0; }
- button, input, select { box-sizing: border-box; font: inherit; padding: .5rem .75rem; border: 1px solid #607f71; border-radius: .35rem; }
++fieldset { border: 0; margin: 1rem 0; padding: 0; min-width: 0; }
++legend, fieldset > select { display: block; padding-inline-start: 0; margin-bottom: .5rem; }
+ button, input, select { box-sizing: border-box; max-width: 100%; font: inherit; padding: .5rem .75rem; border: 1px solid #607f71; border-radius: .35rem; }
  input { min-width: min(100%, 14rem); flex: 1; }
  button { background: #185747; color: white; cursor: pointer; }
 ```
@@ -383,7 +384,7 @@ await connect('issue-delivery', ({ issue }) => {
 npm run build
 ```
 
-预期Issue App 的注册与所有 TypeScript 入口一起编译。
+预期 Issue App 的注册与所有 TypeScript 入口一起编译。
 
 ## 回归与交接
 

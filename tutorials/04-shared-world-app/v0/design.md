@@ -8,11 +8,11 @@
 
 ## 数据流与规则
 
-World 拥有工作台、活动前置条件和领域产物。Kernel 拥有本次执行与工具 Artifact。`brief` 启动 research 活动，接着用 Task 和 Tool 运行资料读取。成功后提交领域简报，再结束 research 并让渡工作台。`reserve_resource` 同时读取活动的资源与产物条件，因此研究失败时，工作台即使空出也无法让写作就绪。
+World 拥有工作台、活动前置条件和领域产物。Kernel 拥有本次执行与工具 Artifact。`brief` 在 World 副本上启动 research 活动，再由 Fake 或 Pi Runtime 请求资料工具。首条日志未提交时不改变原 World。开始后，只有成功 Run 的输出与确认的 Artifact 一致才发布简报，否则提交失败状态。最后把工作台让给写作，按资源和产物条件同步 Activity、Writer 和阻塞原因，整体替换快照。
 
 ## 验收场景
 
-写作先进入 `waiting`。有效资料产生 `tool.succeeded` 和同内容的领域简报，工作台转到 writing，写作状态变为 `ready`。空来源产生失败轨迹，简报仍为空，写作保持等待。
+写作先进入 `waiting`。有效资料产生 `tool.succeeded` 和同内容的领域简报，写作变为 `ready`，Writer 进入 `deciding`。缺少简报时，写作者即使持有工作台也要继续等待。运行中的活动不能通过等待和重新检查获得第二次执行。
 
 从一个 World Goal 和两项 Activity 开始。教学样例让已知的本地资料工具按 App 策略获得短期 Approval。新的 App 注册与浏览器入口在 A1 接入。
 

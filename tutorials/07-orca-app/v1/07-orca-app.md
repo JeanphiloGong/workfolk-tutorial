@@ -8,7 +8,7 @@ A2 展示交付证据如何触发评审。涉及文件系统时，执行和清�
 
 ## 起点
 
-运行仓库 `385e45f` 加上 A2 的已重放改动。使用 TypeScript、Node.js 22 和 npm，从 `workfolk` 根目录执行以下命令。
+运行仓库 `385e45f` 加上 A2 的已重放改动。沿用 K0 的 TypeScript、Node.js（至少 22.19.0）和 npm 环境，在 `workfolk-learning` 根目录继续操作。
 
 先应用前置章节的全部代码并通过该章检查。[A2](../../06-multica-app/v1/06-multica-app.md)
 
@@ -16,7 +16,9 @@ A2 展示交付证据如何触发评审。涉及文件系统时，执行和清�
 
 ## 1. 运行受批准的临时工作树并审查差异
 
-两项工具写入的对象不同，分别确认创建和清理。清理读取当前 Git 状态，确保用户批准的是已审查内容。
+两项工具写入的对象不同，分别确认创建和清理。只检查 Worker 的 `git status` 不够：清理还会删除同级的主仓库和整个临时根目录。这个固定的小样例在生成 diff 时记录整棵目录的相对路径、类型、权限和文件内容摘要，清理前再比较一次。即使是 Git 忽略的文件或新增空目录也不能跳过。
+
+按单操作者、检查到删除期间没有并发写入的前提演练。遇到链接、未知文件类型、读取失败或内容变化时停止清理。Git 元数据变化也可能触发保留，请先检查现场。这个方法不适合扫描真实项目，也不能防止并发替换路径。
 
 ### `src/workfolk/apps/orca.ts`
 
@@ -24,7 +26,8 @@ A2 展示交付证据如何触发评审。涉及文件系统时，执行和清�
 
 ```ts
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull } from 'node:os';
 import { join } from 'node:path';
 import { CommandError, type AppPackage } from '../app-sdk/host.ts';
@@ -32,10 +35,10 @@ import { fakeRuntime } from '../kernel/fake-runtime.ts';
 import type { Artifact } from '../kernel/model.ts';
 import type { JsonValue } from '../model.ts';
 
-type Workspace = { root: string; repository: string; checkout: string; head: string; diff: string };
+type Workspace = { root: string; repository: string; checkout: string; fingerprint: string; diff: string };
 type WorkerTask = {
   instruction: string;
-  status: 'planned' | 'review' | 'accepted' | 'cleaned';
+  status: 'planned' | 'review' | 'accepted' | 'cleaned' | 'inspection';
   evidence: Artifact | null;
   error: string | null;
 };
@@ -51,6 +54,25 @@ function git(cwd: string, ...args: string[]): string {
   });
 }
 
+function fingerprint(root: string): string {
+  const hash = createHash('sha256');
+  function visit(relative: string): void {
+    const path = join(root, relative);
+    const stat = lstatSync(path);
+    if (stat.isDirectory()) {
+      hash.update(JSON.stringify([relative, stat.mode, 'directory']));
+      for (const name of readdirSync(path).sort()) visit(join(relative, name));
+    } else if (stat.isFile()) {
+      const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+      hash.update(JSON.stringify([relative, stat.mode, digest]));
+    } else {
+      throw new Error('临时目录含有未审查的文件类型');
+    }
+  }
+  visit('');
+  return hash.digest('hex');
+}
+
 function createWorkspace(parent: string, instruction: string): Workspace {
   const root = mkdtempSync(join(parent, 'workfolk-orca-'));
   try {
@@ -63,9 +85,8 @@ function createWorkspace(parent: string, instruction: string): Workspace {
     git(repository, 'worktree', 'add', '--detach', checkout);
     writeFileSync(join(checkout, 'guide.md'), '# 操作手册\n\n' + instruction + '\n');
     git(checkout, 'commit', '-a', '-m', 'Record worker proposal');
-    const head = git(checkout, 'rev-parse', 'HEAD').trim();
     const diff = git(checkout, 'diff', 'HEAD^', 'HEAD', '--', 'guide.md');
-    return { root, repository, checkout, head, diff };
+    return { root, repository, checkout, fingerprint: fingerprint(root), diff };
   } catch (error) {
     rmSync(root, { recursive: true, force: true });
     throw error;
@@ -123,8 +144,8 @@ export function orcaPackage(tempParent: string): AppPackage {
               worker.evidence = evidence;
               worker.status = 'review';
             } else if (workspace) {
-              rmSync(workspace.root, { recursive: true, force: true });
-              workspace = undefined;
+              worker.status = 'inspection';
+              worker.error = '工作树已创建，结果未确认，请核对临时目录';
             }
           },
           review(input) {
@@ -140,7 +161,8 @@ export function orcaPackage(tempParent: string): AppPackage {
             if (!worker || worker.status !== 'accepted' || !workspace || !worker.evidence) {
               throw new CommandError(409, '先接受当前 Worktree Diff');
             }
-            const { checkout, repository, root, head } = workspace;
+            const { checkout, repository, root, fingerprint: reviewed } = workspace;
+            let removed = false;
             const result = await run({
               id: 'cleanup/' + ++attempts, workflowId: 'worktree-cleanup',
               input: null, inputArtifactIds: [worker.evidence.id],
@@ -149,11 +171,12 @@ export function orcaPackage(tempParent: string): AppPackage {
             }), {
               grants: approval(input, cleanupCapability),
               tools: [{ name: 'remove-worktree', capability: cleanupCapability, repeatable: false, async execute() {
-                if (git(checkout, 'rev-parse', 'HEAD').trim() !== head || git(checkout, 'status', '--porcelain')) {
-                  throw new Error('工作树包含未审查的改动');
+                if (fingerprint(root) !== reviewed) {
+                  throw new Error('临时目录包含未审查的改动，已保留');
                 }
                 git(repository, 'worktree', 'remove', checkout);
                 rmSync(root, { recursive: true, force: true });
+                removed = true;
                 return '工作树已清理';
               } }],
             });
@@ -161,6 +184,9 @@ export function orcaPackage(tempParent: string): AppPackage {
             if (result.status === 'succeeded') {
               worker.status = 'cleaned';
               workspace = undefined;
+            } else if (removed) {
+              worker.status = 'inspection';
+              worker.error = '目录已移除，清理结果未确认，请核对日志';
             }
           },
         },
@@ -214,9 +240,20 @@ try {
   const original = readFileSync(worker, 'utf8');
   writeFileSync(worker, original + '额外编辑\n');
   const dirty = await submit('cleanup', approve);
-  assert.equal(dirty.projection.worker.error, '工作树包含未审查的改动');
+  assert.match(dirty.projection.worker.error, /未审查/);
   assert.ok(existsSync(worker));
   writeFileSync(worker, original);
+  for (const directory of ['worker', 'repository', 'repository/.git', '']) {
+    const extra = join(root, directory, 'unreviewed.txt');
+    writeFileSync(extra, '保留现场');
+    const blocked = await submit('cleanup', approve);
+    assert.equal(blocked.projection.worker.status, 'accepted');
+    assert.match(blocked.projection.worker.error, /未审查/);
+    assert.ok(blocked.events.some(event => event.type === 'tool.failed'));
+    assert.equal(readFileSync(extra, 'utf8'), '保留现场');
+    assert.ok(existsSync(base) && existsSync(worker));
+    rmSync(extra);
+  }
   const cleaned = await submit('cleanup', approve);
   assert.equal(cleaned.projection.worker.status, 'cleaned');
   assert.deepEqual(cleaned.events.find(event => event.type === 'tool.succeeded').artifact.inputArtifactIds,
@@ -237,7 +274,7 @@ console.log('A3 temporary worktree approval, diff review and cleanup passed');
 ```diff
 --- a/tests/run.mjs
 +++ b/tests/run.mjs
-@@ -12,3 +12,4 @@
+@@ -13,3 +13,4 @@
  await import('./test_a0_shared_world_app.mjs');
  await import('./test_a1_app_host.mjs');
  await import('./test_a2_issue_delivery.mjs');
@@ -328,7 +365,7 @@ node --experimental-strip-types tests/test_a3_worktree.mjs
 ```diff
 --- a/control-room/room.css
 +++ b/control-room/room.css
-@@ -24,3 +24,4 @@
+@@ -25,3 +25,4 @@
  :focus-visible { outline: 3px solid #a8441f; outline-offset: 3px; }
  [role=status] { min-height: 1.55em; margin-bottom: 0; color: #314d43; }
  #briefing, #events { overflow-wrap: anywhere; }
@@ -389,7 +426,7 @@ node --experimental-strip-types tests/test_a3_worktree.mjs
 ```js
 import { byId, connect, show } from '/app-client.js';
 
-const states = { planned: '待执行', review: '待审查', accepted: '已接受', cleaned: '已清理' };
+const states = { planned: '待执行', review: '待审查', accepted: '已接受', cleaned: '已清理', inspection: '待核对' };
 await connect('goal-worktree', ({ worker }) => {
   show('worker', worker ? worker.instruction + ' · ' + states[worker.status] : '尚未规划');
   show('error', worker?.error ?? '');

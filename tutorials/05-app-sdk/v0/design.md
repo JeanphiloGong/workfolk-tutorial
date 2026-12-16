@@ -12,7 +12,7 @@ Manifest 给出 App ID、版本和 Capability。安装时分配实例 ID，`Scop
 
 ## 验收场景
 
-一次命令只追加一个业务 revision。两个提交竞争同一个 revision，只有一个进入 Kernel。错误输入和跨源请求无写入，未经 Manifest 声明的工具进入拒绝事件，回放保持独立帧。
+一次命令只追加一个业务 revision。两个提交竞争同一个 revision，只有一个进入 Kernel。旧页面收到 409 后保留输入和拒绝提示，重新读取最新帧，不自动重交。刷新失败时标明快照过期，允许再次读取。错误输入和跨源请求无写入，未经 Manifest 声明的工具进入拒绝事件，回放保持独立帧。
 
 Host 仅监听 127.0.0.1，运行本地可信 TypeScript App，HTTP 服务供本机单操作者使用。投影帧保存在本进程，重启后回放已落盘的 Kernel Event 使用 K2 的独立入口。
 

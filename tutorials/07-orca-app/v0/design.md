@@ -8,11 +8,11 @@
 
 ## 数据流与规则
 
-`plan` 通过 Coordinator Run 生成 WorkerTask。`execute` 将用户确认映射为 `worktree.create` Approval，工具在临时仓库完成提交并记录 diff。`review` 接受当前 Artifact。`cleanup` 需要新的 `worktree.cleanup` Approval，核对工作树 HEAD 和状态后执行 Git 的工作树移除并删除这次临时仓库。清理结果携带已审查 Artifact ID。
+`plan` 通过 Coordinator Run 生成 WorkerTask。`execute` 将用户确认映射为 `worktree.create` Approval，工具在临时仓库完成提交，同时记录 diff 和临时目录摘要。`review` 接受当前 Artifact。`cleanup` 需要新的 `worktree.cleanup` Approval，核对主仓库、Worker 和临时根目录均未改变后，才移除工作树并删除这次临时仓库。清理结果携带已审查 Artifact ID。
 
 ## 验收场景
 
-未批准建立工作树时临时根目录保持空。实际工作树只有 Worker 的手册改动，主目录内容保留。未审查、缺审批和审查后另有改动都拒绝清理。获准的清理保留 diff 和输入关系。
+缺少审批时不创建或清理工作树。审查后，Worker、临时主仓库、Git 元数据或临时根目录新增内容都要保留。获准的清理保留 diff 和输入关系。
 
 本章用 Git 自建仓库与 detached worktree，固定写入 `guide.md`。手动演练结束前在页面完成工作树清理。真实项目接入还需要仓库写入、分支和产物保留策略。
 

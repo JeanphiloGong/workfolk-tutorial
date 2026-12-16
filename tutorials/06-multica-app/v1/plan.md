@@ -27,7 +27,7 @@ A1 已经让 App 声明命令和投影。交付 App 需要一条单独的状态�
 ## 实施和验收顺序
 
 1. 用 Issue 规则包住一次 Agent 交付。运行 `node --experimental-strip-types tests/test_a2_issue_delivery.mjs`，核对输出 `A2 assignment, delivery artifact and review gate passed`。
-2. 在控制室接入 Issue 页面。运行 `npm run build`，核对Issue App 的注册与所有 TypeScript 入口一起编译。
+2. 在控制室接入 Issue 页面。运行 `npm run build`，核对 Issue App 的注册与所有 TypeScript 入口一起编译。
 
 评审必须在有效交付后发生，非维护者被拒绝。一次要求修改后的新交付生成独立 Artifact，最终评审进入 `done`；旧帧保留第一次交付。
 

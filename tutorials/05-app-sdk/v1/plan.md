@@ -20,16 +20,16 @@ Host 仅监听 127.0.0.1，运行本地可信 TypeScript App，HTTP 服务供本
 
 ## 实施目标与接口
 
-`src/workfolk/app-sdk/host.ts`、`src/workfolk/apps/shared-world.ts`、`tests/test_a0_shared_world_app.mjs`、`src/workfolk/host/local.ts`、`src/workfolk/host/start.ts`、`control-room/index.html`、`control-room/room.css`、`control-room/room.js`、`package.json`、`tests/test_a1_app_host.mjs`、`tests/run.mjs`。
+`src/workfolk/app-sdk/host.ts`、`src/workfolk/apps/shared-world.ts`、`tests/test_a0_shared_world_app.mjs`、`tests/test_a0_boundaries.mjs`、`src/workfolk/host/local.ts`、`src/workfolk/host/start.ts`、`control-room/index.html`、`control-room/room.css`、`control-room/room.js`、`package.json`、`tests/test_a1_app_host.mjs`、`tests/run.mjs`。
 
 新增 `Manifest`、`AppPackage`、`ScopedRun`、`AppHost`、`Frame` 和本地 HTTP 接口。 [接口](api.md)
 
 ## 实施和验收顺序
 
-1. 固定安装范围与命令 revision。运行 `node --experimental-strip-types tests/test_a0_shared_world_app.mjs`，核对A0 的成功和失败仍能从公开投影观察到。
+1. 固定安装范围与命令 revision。运行 `node --experimental-strip-types tests/test_a0_shared_world_app.mjs` 和 `node --experimental-strip-types tests/test_a0_boundaries.mjs`，核对 Pi 授权与拒绝、Writer 投影、首次日志写入失败后仍可用原 revision 提交。
 2. 从浏览器提交简报并回看旧状态。运行 `node --experimental-strip-types tests/test_a1_app_host.mjs`，核对输出 `A1 App Host HTTP, command revision and replay passed`。
 
-一次命令只追加一个业务 revision。两个提交竞争同一个 revision，只有一个进入 Kernel。错误输入和跨源请求无写入，未经 Manifest 声明的工具进入拒绝事件，回放保持独立帧。
+一次命令只追加一个业务 revision。两个提交竞争同一个 revision，只有一个进入 Kernel。错误输入和跨源请求无写入，未经 Manifest 声明的工具进入拒绝事件，回放保持独立帧。双标签页冲突后，旧页只刷新帧，保留输入与提示；刷新失败时不能把旧帧当作当前状态提交。
 
 ## 冻结条件与交接
 

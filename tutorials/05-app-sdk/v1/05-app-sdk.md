@@ -8,7 +8,7 @@ A0 的调用方需要直接构造 Shared World。接入第二个 App 时，Host 
 
 ## 起点
 
-运行仓库 `385e45f` 加上 A0 的已重放改动。使用 TypeScript、Node.js 22 和 npm，从 `workfolk` 根目录执行以下命令。
+运行仓库 `385e45f` 加上 A0 的已重放改动。沿用 K0 的 TypeScript、Node.js（至少 22.19.0）和 npm 环境，在 `workfolk-learning` 根目录继续操作。
 
 先应用前置章节的全部代码并通过该章检查。[A0](../../04-shared-world-app/v1/04-shared-world-app.md)
 
@@ -153,80 +153,94 @@ export class AppHost {
 
 ### `src/workfolk/apps/shared-world.ts`
 
+保留 A0 的工作副本和结果核对。把 Task 的命名空间及授权绑定交给 Host，用 `createSharedWorldPackage(runtime?)` 选择执行器。默认包使用本地 Fake Runtime，读者检查另装一次 K1 的 Pi 适配器。
+
 将差异保存到临时文件后，从仓库根目录用 `git apply <补丁路径>` 应用。
 
 ```diff
 --- a/src/workfolk/apps/shared-world.ts
 +++ b/src/workfolk/apps/shared-world.ts
-@@ -3,17 +3,17 @@
+@@ -3,7 +3,7 @@
  import { exclusiveResource } from '../resources.ts';
  import { DeterministicSourceTool } from '../tools.ts';
  import { fakeRuntime } from '../kernel/fake-runtime.ts';
 -import type { Kernel } from '../kernel/execution.ts';
 +import { CommandError, type AppPackage, type ScopedRun } from '../app-sdk/host.ts';
+ import type { Run, Runtime } from '../kernel/model.ts';
  import type { Action } from '../model.ts';
 
- export const sharedWorldId = 'shared-world';
+@@ -11,12 +11,12 @@
 
  export class SharedWorldApp {
    #world: World;
 -  #run: Kernel['run'];
 +  #run: ScopedRun;
    #instanceId: string;
+   #runtime: Runtime;
+   #busy = false;
 
--  constructor(run: Kernel['run'], instanceId: string) {
-+  constructor(run: ScopedRun, instanceId: string) {
+-  constructor(run: Kernel['run'], instanceId: string, runtime?: Runtime) {
++  constructor(run: ScopedRun, instanceId: string, runtime?: Runtime) {
      this.#run = run;
      this.#instanceId = instanceId;
-     this.#world = new World(initialState(instanceId));
-@@ -45,16 +45,15 @@
+     this.#runtime = runtime ?? fakeRuntime(async (input, ctx) => (await ctx.callTool('read_source', input)).value);
+@@ -49,7 +49,7 @@
    }
 
    async brief(source: string) {
--    if (this.snapshot().activities.research.status !== 'ready') throw new Error('research is no longer ready');
-+    if (this.snapshot().activities.research.status !== 'ready') throw new CommandError(409, '研究已开始或已结束');
-     const id = this.#instanceId + '/research';
-     this.#dispatch({ kind: 'start_execution', activityId: 'research', executionId: id, toolId: 'source-reader' });
-     const tool = new DeterministicSourceTool();
--    const run = await this.#run({ id, appId: sharedWorldId, workflowId: 'briefing', input: source },
-+    const run = await this.#run({ id: 'research', workflowId: 'briefing', input: source },
-       { id: 'researcher', runtimeId: 'fake' },
-       fakeRuntime(async (input, ctx) => (await ctx.callTool(tool.id, input)).value),
-       {
--        declared: ['source.read'],
--        approvals: [{ appId: sharedWorldId, taskId: id, capability: 'source.read', approvedBy: 'world policy', expiresAt: Date.now() + 60_000 }],
-+        grants: [{ capability: 'source.read', approvedBy: 'world policy', expiresAt: Date.now() + 60_000 }],
-         tools: [{ name: tool.id, capability: 'source.read', repeatable: true, async execute(input) {
-           return (await tool.run({ source: String(input) })).body;
-         } }],
-@@ -77,3 +76,27 @@
+-    if (this.#busy || this.snapshot().activities.research.status !== 'ready') throw new Error('research is no longer ready');
++    if (this.#busy || this.snapshot().activities.research.status !== 'ready') throw new CommandError(409, '研究已开始或已结束');
+     this.#busy = true;
+     try {
+       return await this.#research(source);
+@@ -82,10 +82,9 @@
+     };
+     let run: Run | undefined;
+     try {
+-      run = await this.#run({ id, appId: sharedWorldId, workflowId: 'briefing', input: source },
++      run = await this.#run({ id: 'research', workflowId: 'briefing', input: source },
+         { id: 'researcher', runtimeId: runtime.id }, runtime, {
+-          declared: ['source.read'],
+-          approvals: [{ appId: sharedWorldId, taskId: id, capability: 'source.read', approvedBy: 'world policy', expiresAt: Date.now() + 60_000 }],
++          grants: [{ capability: 'source.read', approvedBy: 'world policy', expiresAt: Date.now() + 60_000 }],
+           tools: [{ name: 'read_source', capability: 'source.read', repeatable: true, async execute(input) {
+             if (input !== source) throw new Error('source does not match the request');
+             return (await tool.run({ source })).body;
+@@ -114,3 +113,34 @@
      if (rejection) throw new Error(String(rejection.details.reason));
    }
  }
 +
-+export const sharedWorldPackage: AppPackage = {
-+  manifest: { id: sharedWorldId, name: 'Shared World', version: 1, sdkVersion: 1, capabilities: ['source.read'] },
-+  open(run, instanceId) {
-+    const world = new SharedWorldApp(run, instanceId);
-+    return {
-+      commands: {
-+        async brief(input) {
-+          if (typeof input !== 'string' || input.length > 500) throw new CommandError(400, '资料需要是 500 字以内的文本');
-+          await world.brief(input);
++export function createSharedWorldPackage(runtime?: Runtime): AppPackage {
++  return {
++    manifest: { id: sharedWorldId, name: 'Shared World', version: 1, sdkVersion: 1, capabilities: ['source.read'] },
++    open(run, instanceId) {
++      const world = new SharedWorldApp(run, instanceId, runtime);
++      return {
++        commands: {
++          async brief(input) {
++            if (typeof input !== 'string' || input.length > 500) throw new CommandError(400, '资料需要是 500 字以内的文本');
++            await world.brief(input);
++          },
 +        },
-+      },
-+      project() {
-+        const state = world.snapshot();
-+        return {
-+          research: state.activities.research.status,
-+          writing: state.activities.writing.status,
-+          desk: state.resources.desk.reservedBy,
-+          briefing: state.artifacts.briefing?.body ?? null,
-+        };
-+      },
-+    };
-+  },
-+};
++        project() {
++          const state = world.snapshot();
++          return {
++            research: state.activities.research.status,
++            researchError: state.activities.research.blockedReason,
++            writing: state.activities.writing.status,
++            writer: state.agents.writer.status,
++            blockedReason: state.activities.writing.blockedReason,
++            desk: state.resources.desk.reservedBy,
++            briefing: state.artifacts.briefing?.body ?? null,
++          };
++        },
++      };
++    },
++  };
++}
++
++export const sharedWorldPackage = createSharedWorldPackage();
 ```
 
 
@@ -237,12 +251,17 @@ export class AppHost {
 ```diff
 --- a/tests/test_a0_shared_world_app.mjs
 +++ b/tests/test_a0_shared_world_app.mjs
-@@ -1,25 +1,26 @@
+@@ -1,25 +1,64 @@
  import assert from 'node:assert/strict';
++import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
  import { Kernel } from '../src/workfolk/kernel/execution.ts';
 -import { SharedWorldApp, sharedWorldId } from '../src/workfolk/apps/shared-world.ts';
++import { FileJournal } from '../src/workfolk/kernel/journal.ts';
 +import { AppHost } from '../src/workfolk/app-sdk/host.ts';
-+import { sharedWorldPackage, sharedWorldId } from '../src/workfolk/apps/shared-world.ts';
++import { createSharedWorldPackage, sharedWorldPackage, sharedWorldId } from '../src/workfolk/apps/shared-world.ts';
++import { offlinePi } from './pi-source-fixture.mjs';
 
  const kernel = new Kernel();
 -const app = new SharedWorldApp(kernel.run.bind(kernel), 'first');
@@ -263,6 +282,8 @@ export class AppHost {
 +const after = await host.submit(sharedWorldId, 'brief', 'Verified facts', 0);
 +assert.equal(after.projection.research, 'completed');
 +assert.equal(after.projection.writing, 'ready');
++assert.equal(after.projection.writer, 'deciding');
++assert.equal(after.projection.blockedReason, null);
 +assert.deepEqual(after.projection.desk, ['writing']);
  const events = kernel.history(sharedWorldId);
 -assert.equal(events.find(event => event.type === 'tool.succeeded').artifact.value, after.artifacts.briefing.body);
@@ -279,22 +300,89 @@ export class AppHost {
 +const failure = await second.submit(sharedWorldId, 'brief', '', 0);
 +assert.equal(failure.projection.research, 'failed');
 +assert.equal(failure.projection.writing, 'waiting');
++assert.equal(failure.projection.writer, 'waiting');
++assert.equal(failure.projection.blockedReason, 'required artifact is missing');
 +assert.equal(failure.projection.briefing, null);
++
++for (const allowed of [true, false]) {
++  const scoped = new AppHost(new Kernel());
++  const pkg = createSharedWorldPackage(offlinePi('facts'));
++  if (!allowed) pkg.manifest.capabilities = [];
++  scoped.install(pkg);
++  const frame = await scoped.submit(sharedWorldId, 'brief', 'facts', 0);
++  assert.equal(frame.events[0].run.session.runtimeId, 'pi');
++  assert.equal(frame.events.some(event => event.type === 'tool.rejected'), !allowed);
++  assert.equal(frame.events.some(event => event.type === 'tool.requested'), allowed);
++  assert.equal(frame.projection.briefing, allowed ? 'Facts from supplied source:\nfacts' : null);
++}
++
++const root = mkdtempSync(join(tmpdir(), 'wf-a1-'));
++try {
++  const journal = new FileJournal(join(root, 'offline', 'events.json'));
++  const durable = new AppHost(new Kernel({ journal }));
++  const initial = durable.install(sharedWorldPackage);
++  const submit = () => durable.submit(sharedWorldId, 'brief', 'facts', 0);
++  await assert.rejects(submit(), /ENOENT/);
++  assert.deepEqual(durable.replay(sharedWorldId), [initial]);
++  mkdirSync(join(root, 'offline'));
++  const retried = await submit();
++  assert.equal(retried.revision, 1);
++  assert.equal(retried.projection.writing, 'ready');
++  assert.deepEqual(journal.load(), retried.events);
++} finally {
++  rmSync(root, { recursive: true, force: true });
++}
  console.log('A0 Shared World briefing and handoff passed');
 ```
 
+
+### `tests/test_a0_boundaries.mjs`
+
+这个夹具需要观察未公开的 World 集合，只在测试包的 `open` 内保留实例引用。将以下差异保存到临时文件，用 `git apply <补丁路径>` 应用。
+
+```diff
+--- a/tests/test_a0_boundaries.mjs
++++ b/tests/test_a0_boundaries.mjs
+@@ -7,6 +7,7 @@
+ import { Kernel } from '../src/workfolk/kernel/execution.ts';
+ import { FileJournal } from '../src/workfolk/kernel/journal.ts';
+ import { SharedWorldApp } from '../src/workfolk/apps/shared-world.ts';
++import { AppHost } from '../src/workfolk/app-sdk/host.ts';
+ import { initialState, World } from '../src/workfolk/world.ts';
+ import { offlinePi } from './pi-source-fixture.mjs';
+
+@@ -39,7 +40,16 @@
+ assert.equal(world.snapshot().activities.work.status, 'running');
+
+ function open(kernel, id, runtime) {
+-  return new SharedWorldApp(kernel.run.bind(kernel), id, runtime);
++  const host = new AppHost(kernel);
++  let app;
++  host.install({
++    manifest: { id: 'shared-world', name: id, version: 1, sdkVersion: 1, capabilities: ['source.read'] },
++    open(run, instanceId) {
++      app = new SharedWorldApp(run, instanceId, runtime);
++      return { commands: {}, project: () => null };
++    },
++  });
++  return app;
+ }
+
+ const pi = new Kernel();
+```
 
 ### 读者检查
 
 ```bash
 node --experimental-strip-types tests/test_a0_shared_world_app.mjs
+node --experimental-strip-types tests/test_a0_boundaries.mjs
 ```
 
-预期A0 的成功和失败仍能从公开投影观察到。
+预期 A0 的成功和失败仍能从公开投影观察到。第二项还会使用安装实例的 `ScopedRun` 检查原始 World 快照。
 
 ## 2. 从浏览器提交简报并回看旧状态
 
-HTTP 将 JSON 解析成命令，浏览器只显示读模型和事件。点击上一版后，写作应回到等待状态。
+HTTP 将 JSON 解析成命令，浏览器只显示读模型和事件。点击上一版后，写作应回到等待状态。收到 409 时只重新读取帧，不替操作者重交输入。如果读取失败，旧帧标成待刷新，操作按钮允许重新读取。
 
 ### `src/workfolk/host/local.ts`
 
@@ -436,8 +524,10 @@ server.listen(Number(process.env.WORKFOLK_PORT ?? '4173'), '127.0.0.1', () => {
       <dl id="world">
         <div><dt>研究</dt><dd id="research">加载中</dd></div>
         <div><dt>写作</dt><dd id="writing">加载中</dd></div>
+        <div><dt>写作者</dt><dd id="writer">加载中</dd></div>
         <div><dt>工作台</dt><dd id="desk">加载中</dd></div>
       </dl>
+      <p id="reason" hidden></p>
       <p id="briefing" hidden></p>
       <form id="brief">
         <label for="source">资料</label>
@@ -472,19 +562,19 @@ server.listen(Number(process.env.WORKFOLK_PORT ?? '4173'), '127.0.0.1', () => {
   color-scheme: light;
   font: 1rem/1.55 system-ui, sans-serif;
   color: #192b29;
-  background: #edf4ef;
+  background: #fff;
 }
 body { margin: 0; }
 main { max-width: 54rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
-h1 { margin: 0 0 1.25rem; font-size: clamp(1.65rem, 5vw, 2.6rem); }
+h1 { margin: 0 0 1.25rem; font-size: 1.75rem; }
 h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
-section { padding: 1.25rem; margin: 0 0 1rem; border: 1px solid #bdcec2; border-radius: .7rem; background: white; }
+section { padding: 1.25rem 0; border-top: 1px solid #bdcec2; overflow-wrap: anywhere; }
 dl, .actions { display: flex; flex-wrap: wrap; gap: .7rem 1.25rem; }
 dl { margin: .75rem 0 1rem; }
 dl > div { min-width: 8rem; }
 dd { margin: 0; font-weight: 650; }
 label { display: block; margin-bottom: .35rem; }
-button, input, select { box-sizing: border-box; font: inherit; padding: .5rem .75rem; border: 1px solid #607f71; border-radius: .35rem; }
+button, input, select { box-sizing: border-box; max-width: 100%; font: inherit; padding: .5rem .75rem; border: 1px solid #607f71; border-radius: .35rem; }
 input { min-width: min(100%, 14rem); flex: 1; }
 button { background: #185747; color: white; cursor: pointer; }
 button:disabled { background: #e4eae6; color: #465c54; cursor: default; }
@@ -501,9 +591,10 @@ button:disabled { background: #e4eae6; color: #465c54; cursor: default; }
 ```js
 const find = id => document.getElementById(id);
 const show = (id, text) => { find(id).textContent = text; };
-const states = { ready: '就绪', waiting: '等待', completed: '已完成', failed: '失败' };
+const states = { ready: '就绪', waiting: '等待', deciding: '准备行动', completed: '已完成', failed: '失败' };
 let frames;
 let displayed = 0;
+let stale = false;
 
 async function request(resource, command) {
   const response = await fetch('/api/apps/shared-world/' + resource, command && {
@@ -512,7 +603,11 @@ async function request(resource, command) {
     body: JSON.stringify(command),
   });
   const value = await response.json();
-  if (!response.ok) throw new Error(value.error);
+  if (!response.ok) {
+    const error = new Error(value.error);
+    error.status = response.status;
+    throw error;
+  }
   return value;
 }
 
@@ -521,48 +616,69 @@ function render() {
   const state = frame.projection;
   show('research', states[state.research]);
   show('writing', states[state.writing]);
+  show('writer', states[state.writer]);
+  const reason = state.blockedReason === 'required artifact is missing' ? '写作等待简报' : '写作等待工作台';
+  find('reason').hidden = !state.blockedReason;
+  show('reason', state.blockedReason ? reason : '');
   const holders = { research: '研究', writing: '写作' };
   show('desk', state.desk.map(owner => holders[owner]).join('、') || '空闲');
   find('briefing').hidden = state.briefing === null;
   show('briefing', state.briefing ?? '');
-  const current = displayed === frames.length - 1;
+  const current = !stale && displayed === frames.length - 1;
   find('submit').disabled = !current;
-  find('previous').disabled = displayed === 0;
-  find('latest').disabled = current;
-  show('revision', '版本 ' + frame.revision + (current ? ' · 当前' : ' · 回放'));
+  find('previous').disabled = stale || displayed === 0;
+  find('latest').disabled = false;
+  show('latest', current || stale ? '刷新当前' : '回到当前');
+  show('revision', '版本 ' + frame.revision + (stale ? ' · 待刷新' : current ? ' · 当前' : ' · 回放'));
   find('events').replaceChildren(...frame.events.map(event => {
     const item = document.createElement('li');
-    item.textContent = event.sequence + ' ' + event.type;
+    item.value = event.sequence;
+    item.textContent = event.type;
     return item;
   }));
 }
 
-async function refresh() {
-  frames = await request('replay');
-  displayed = frames.length - 1;
-  render();
+function lock() {
+  for (const id of ['submit', 'previous', 'latest']) find(id).disabled = true;
+}
+
+async function refresh(message = '') {
+  lock();
+  try {
+    frames = await request('replay');
+    displayed = frames.length - 1;
+    stale = false;
+    show('message', message);
+  } catch {
+    stale = true;
+    show('message', message + ' 读取失败，请刷新当前状态。');
+    find('latest').disabled = false;
+    show('latest', '刷新当前');
+  }
+  if (frames) render();
 }
 
 find('previous').addEventListener('click', () => { displayed -= 1; render(); });
-find('latest').addEventListener('click', () => { displayed = frames.length - 1; render(); });
+find('latest').addEventListener('click', () => refresh());
 find('brief').addEventListener('submit', async event => {
   event.preventDefault();
-  find('submit').disabled = true;
-  find('previous').disabled = true;
+  if (find('submit').disabled) return;
+  lock();
   try {
     const input = new FormData(event.currentTarget).get('source');
     const frame = await request('commands', { name: 'brief', input, expectedRevision: frames.at(-1).revision });
     frames.push(frame);
     displayed = frames.length - 1;
-    show('message', frame.projection.briefing === null ? '资料读取失败' : '简报已提交');
+    show('message', frame.projection.briefing !== null ? '简报已提交' :
+      frame.projection.researchError === 'source is empty' ? '资料不能为空' : '研究失败，请核对执行日志');
   } catch (error) {
+    if (error.status === 409) return refresh(error.message);
     show('message', error.message);
-  } finally {
-    render();
   }
+  render();
 });
 
-refresh().catch(error => show('message', error.message));
+await refresh();
 ```
 
 
@@ -582,7 +698,7 @@ refresh().catch(error => show('message', error.message));
 +    "host": "node dist/workfolk/host/start.js"
    },
    "engines": {
-     "node": ">=22"
+     "node": ">=22.19.0"
 ```
 
 
@@ -674,15 +790,15 @@ console.log('A1 App Host HTTP, command revision and replay passed');
 ```diff
 --- a/tests/run.mjs
 +++ b/tests/run.mjs
-@@ -10,3 +10,4 @@
- await import('./test_k1_pi_runtime.mjs');
+@@ -11,3 +11,4 @@
  await import('./test_k2_recovery.mjs');
+ await import('./test_a0_boundaries.mjs');
  await import('./test_a0_shared_world_app.mjs');
 +await import('./test_a1_app_host.mjs');
 ```
 
 
-浏览器复验时运行 `npm run build` 和 `npm run host`，打开 `http://127.0.0.1:4173/`。使用 Tab 聚焦资料输入框，填入资料后按 Enter，看到「简报已提交」和写作就绪。再次提交能看到状态拒绝。进入「上一版」确认写作等待，选择「回到当前」恢复最新帧。结束后用 Ctrl+C 停止本地 Host。
+运行 `npm run build` 和 `npm run host`，在两个标签页打开 `http://127.0.0.1:4173/`，确认都在版本 0。第一页用 Tab 聚焦资料框，填入资料、按 Enter，核对「简报已提交」、写作就绪和写作者准备行动。第二页填入不同资料并提交，应保留原输入、显示拒绝原因并切到版本 1，简报仍来自第一页。网络面板应只有一次 POST，随后是读取 `/replay` 的 GET。选择「上一版」确认写作等待，再选「回到当前」恢复最新帧。结束后用 Ctrl+C 停止本地 Host。
 
 ### 读者检查
 

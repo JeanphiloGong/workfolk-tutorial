@@ -29,7 +29,7 @@ A2 展示交付证据如何触发评审。涉及文件系统时，执行和清�
 1. 运行受批准的临时工作树并审查差异。运行 `node --experimental-strip-types tests/test_a3_worktree.mjs`，核对输出 `A3 temporary worktree approval, diff review and cleanup passed`。
 2. 从 Goal 页面审批两次文件系统动作。运行 `npm run build`，核对工作树 App 的注册和静态资源路由通过构建。
 
-未批准建立工作树时临时根目录保持空。实际工作树只有 Worker 的手册改动，主目录内容保留。未审查、缺审批和审查后另有改动都拒绝清理。获准的清理保留 diff 和输入关系。
+未批准建立工作树时临时根目录保持空。实际工作树只有 Worker 的手册改动，主目录内容保留。未审查、缺审批或清理范围内有额外改动都拒绝删除。分别向 Worker、主仓库、Git 元数据目录和临时根目录加入文件，核对原文件仍在，移除测试文件后才能成功清理。获准的清理保留 diff 和输入关系。
 
 ## 冻结条件与交接
 

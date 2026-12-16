@@ -20,15 +20,16 @@ World 原型可以分配活动和资源。K2 已有独立于 World 的通用执�
 
 ## 实施目标与接口
 
-`src/workfolk/world.ts`、`src/workfolk/apps/shared-world.ts`、`tests/test_a0_shared_world_app.mjs`、`tests/run.mjs`。
+`src/workfolk/world.ts`、`src/workfolk/controllers.ts`、`src/workfolk/apps/shared-world.ts`、`tests/test_a0_shared_world_app.mjs`、`tests/test_a0_boundaries.mjs`、`tests/run.mjs`。
 
-新增 `SharedWorldApp(run, instanceId)`、`snapshot()` 和 `brief(source)`。 [接口](api.md)
+新增 `SharedWorldApp(run, instanceId, runtime?)`、`snapshot()` 和 `brief(source)`。`runtime` 可注入 K1 的 Pi Runtime；默认 Fake Runtime 仍用于确定性主流程。World 拒绝 Action 时不调用工具，同一 Activity 至多一个活动 Execution，Kernel Journal 首次写入失败时 World 保持原状态。 [接口](api.md)
 
 ## 实施和验收顺序
 
-1. 把资料工具结果送到等待中的写作活动。运行 `node --experimental-strip-types tests/test_a0_shared_world_app.mjs`，核对输出 `A0 Shared World briefing and handoff passed`。
+1. 把资料工具结果送到等待中的写作活动，并核对 Writer 的状态与阻塞原因。运行 `node --experimental-strip-types tests/test_a0_shared_world_app.mjs`，核对输出 `A0 Shared World briefing and handoff passed`。
+2. 运行 `node --experimental-strip-types tests/test_a0_boundaries.mjs`，核对输出 `A0 World action guards, Pi handoff and journal failure boundary passed`。
 
-写作先进入 `waiting`。有效资料产生 `tool.succeeded` 和同内容的领域简报，工作台转到 writing，写作状态变为 `ready`。空来源产生失败轨迹，简报仍为空，写作保持等待。
+写作先进入 `waiting`。有效资料产生 `tool.succeeded` 和同内容的领域简报，工作台转到 writing，写作状态变为 `ready` 且 Writer 进入 `deciding`。空来源产生失败轨迹，简报仍为空，写作保持等待并标记缺失产物。复用 K1 消息验证 Pi 交接。拒绝启动不调用工具，重复启动不增加预算用量。首写失败可重交；终态写入失败时不能发布或再次启动。
 
 ## 冻结条件与交接
 

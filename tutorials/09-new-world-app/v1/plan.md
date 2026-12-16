@@ -27,9 +27,9 @@ Shared World 已证明活动协作，A1 到 A4 验证了同一底座能接不同
 ## 实施和验收顺序
 
 1. 把 Role、Actor 和 Agent 串进季度结算。运行 `node --experimental-strip-types tests/test_nw_energy_quarter.mjs`，核对输出 `NW energy decision, role and budget boundaries passed`。
-2. 在 New World 页面完成一次决策。运行 `npm run build`，核对New World 页面所用 App Package 随 Host 构建。
+2. 在 New World 页面完成一次决策。运行 `npm run build`，核对 New World 页面所用 App Package 随 Host 构建。
 
-未取得建议、使用错误角色和超支都拒绝推进，也不会创建决策 Run。选择民用储备后进入第 2 季度，供电缺口为 0。回放仍能看到第 1 季度。
+Host 接口检查未取得建议、错误角色（403）和超支（409）均不会创建决策 Run。页面固定角色，演练超预算拒绝后再选择民用储备。进入第 2 季度后供电缺口为 0，建议标注 `adviceQuarter` 为第 1 季度，回放仍能看到第 1 季度。
 
 ## 冻结条件与交接
 

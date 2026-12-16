@@ -20,16 +20,17 @@ Registry 只管理当前进程已加载的本地 TypeScript 包。速记版本�
 
 ## 实施目标与接口
 
-`src/workfolk/app-sdk/host.ts`、`src/workfolk/apps/quick-notes.ts`、`src/workfolk/apps/app-builder.ts`、`src/workfolk/host/start.ts`、`tests/test_e0_platform.mjs`、`tests/run.mjs`。
+`src/workfolk/app-sdk/host.ts`、`src/workfolk/apps/quick-notes.ts`、`src/workfolk/apps/app-builder.ts`、`src/workfolk/host/start.ts`、`tests/test_e0_platform.mjs`、`tests/test_e0_boundaries.mjs`、`tests/run.mjs`。
 
-新增 `AppHost.upgrade`、`rollback`、`uninstall`、`AppInstance.exportState`、`notesPackage`、`appBuilderPackage`。 [接口](api.md)
+新增 `AppHost.upgrade`、`rollback`、`uninstall`、`AppInstance.exportState`、`notesPackage`、`appBuilderPackage`。升级帧可带 `proposalId`，Builder 以 `activated` 区分已生效、未生效和待核对。`WORKFOLK_JOURNAL` 控制执行日志是否落盘。 [接口](api.md)
 
 ## 实施和验收顺序
 
 1. 实现安装、导出、升级、回滚和卸载。运行 `npm run build`，核对既有 App 可以继续通过 SDK 编译，速记 App 实现版本状态导出。
 2. 用 Builder 提案测试、批准和集成日志验证生命周期。运行 `node --experimental-strip-types tests/test_e0_platform.mjs`，核对输出 `E0 seven Apps, tested upgrade, approval, rollback and retained journal passed`。
+3. 运行 `node --experimental-strip-types tests/test_e0_boundaries.mjs`，核对输出 `E0 scoped runs and upgrade reconciliation passed`。再对照默认启动和文件模式下的重启结果。
 
-七个 App 各自的 Run 在同一有序 Kernel 日志。未批准、提案 ID 不匹配和目标 revision 过期都不能升级。有效提案保留旧笔记并展示新标签；回滚恢复旧版状态。卸载并重新安装后新的 App 状态为空，旧 revision 被拒绝，重开 Kernel 仍可读取卸载前事件。
+七个 App 共用有序日志。未批准、提案 ID 不匹配和目标 revision 过期都不能升级。升级后租约到期或写入失败时按提案核对真实效果，历史不足则禁止再次激活。回滚以新实例恢复升级前快照。升级、回滚、卸载及重装后旧回调不能创建 Run；已开始的 Run 可结束。重装后笔记为空、旧 revision 被拒绝，显式文件模式可在重启后读取卸载前事件。
 
 ## 冻结条件与交接
 
